@@ -1,5 +1,6 @@
 package me.myogoo.myotus.config;
 
+import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import net.minecraftforge.common.ForgeConfigSpec;
 
 import java.util.List;
@@ -7,11 +8,19 @@ import java.util.List;
 public final class MyotusServerConfig {
     public static final MyotusServerConfig SERVER = new MyotusServerConfig();
     private final ForgeConfigSpec spec;
+    public final ForgeConfigSpec.IntValue terminalUpgradeSlots;
     public final ForgeConfigSpec.IntValue defaultFluidMbPerExperience;
     public final ForgeConfigSpec.ConfigValue<List<? extends String>> fluidMbPerExperienceOverrides;
 
     private MyotusServerConfig() {
         var builder = new ForgeConfigSpec.Builder();
+        builder.push("terminal");
+        terminalUpgradeSlots = builder
+                .comment("Number of active terminal card slots. Cards beyond this limit stay saved.",
+                        "Restart the server or reopen the world after changing this value.")
+                .worldRestart()
+                .defineInRange("terminalUpgradeSlots", 5, 1, PlayerUpgradeContainer.SIZE);
+        builder.pop();
         builder.push("experience");
         defaultFluidMbPerExperience = builder
                 .comment("Default mB required for one raw XP point from recognized experience fluids.")

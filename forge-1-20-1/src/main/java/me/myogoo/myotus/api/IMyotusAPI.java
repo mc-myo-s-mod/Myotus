@@ -15,14 +15,13 @@ import java.util.function.Supplier;
  * <p>This interface groups the three primary extension areas:</p>
  * <ul>
  *     <li>Registering terminal configuration tabs</li>
- *     <li>Registering custom packets on the shared Myotus channel</li>
  *     <li>Registering items in the shared Myotus creative tab</li>
  * </ul>
  *
  * <p>Example:</p>
  * <pre>{@code
  * MyotusAPI.configTabs().registerTerminalConfigTab(new MyoConfigTab(
- *                 ResourceLocation.fromNamespaceAndPath("examplemod", "terminal_settings"),
+ *                 new ResourceLocation("examplemod", "terminal_settings"),
  *                 Component.literal("Example"),
  *                 Icon.WRENCH,
  *                 "example.json",
@@ -63,16 +62,22 @@ public interface IMyotusAPI {
         return MyotusAPI.experience();
     }
 
+    /** @deprecated Use {@link #terminalCards()}; the legacy facade remains supported. */
+    @Deprecated(forRemoval = true)
     default MyotusAPI.TerminalUpgradesApi terminalUpgrades() {
         return MyotusAPI.terminalUpgrades();
     }
 
-    /**
-     * Returns the shared networking API used to register and send Myotus packets.
-     *
-     * @return the networking API
-     */
+    /** Returns the shared networking API used to register and send Myotus packets. */
     IMyotusNetwork network();
+
+    default MyotusAPI.TerminalCardsApi terminalCards() {
+        return MyotusAPI.terminalCards();
+    }
+
+    default MyotusAPI.TerminalModulesApi terminalModules() {
+        return MyotusAPI.terminalModules();
+    }
 
 
 

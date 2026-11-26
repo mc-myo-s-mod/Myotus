@@ -6,6 +6,7 @@ import appeng.api.storage.ITerminalHost;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import me.myogoo.myotus.Myotus;
+import me.myogoo.myotus.config.MyotusServerConfig;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
@@ -24,7 +25,7 @@ import java.util.regex.Pattern;
 @EventBusSubscriber(modid = Myotus.MODID)
 public class PlayerUpgradeContainer extends AppEngInternalInventory implements InternalInventoryHost {
 
-    public static final int SIZE = 5;
+    public static final int SIZE = 27;
 
     private static final Pattern STORAGE_KEY_PATTERN = Pattern.compile(
             "(?:item:(?:ae2wtlib:wireless_universal_terminal|[\\p{javaJavaIdentifierPart}.]+:[a-z0-9_.-]+:[a-z0-9/._-]+):"
@@ -86,7 +87,8 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
         }
 
         if (host instanceof ItemMenuHost itemHost && TerminalUpgradeStorageKey.isWut(itemHost.getItemStack())) {
-            WirelessTerminalUpgradeTransfer.migrate(player, itemHost.getItemStack(), storageKey, this, SIZE);
+            WirelessTerminalUpgradeTransfer.migrate(player, itemHost.getItemStack(), storageKey, this,
+                    Math.min(MyotusServerConfig.SERVER.terminalUpgradeSlots.get(), SIZE));
         }
         setHost(this); // 로드 완료 후 호스트 등록 → 이후 변경 시 자동 저장
     }

@@ -1,14 +1,24 @@
 package me.myogoo.myotus.config;
 
 import me.myogoo.myotus.api.client.TerminalWidthMode;
+import me.myogoo.myotus.client.TerminalModulePositions;
 import net.minecraftforge.common.ForgeConfigSpec;
+
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
 
 public class MyotusClientConfig {
     public static Client CLIENT = new Client();
     public static class Client {
         private final ForgeConfigSpec spec;
+        private final Set<ForgeConfigSpec.ConfigValue<List<Integer>>> additionalPanelPositions = new LinkedHashSet<>();
         public final ForgeConfigSpec.BooleanValue openSidePanel;
         public final ForgeConfigSpec.BooleanValue showUpgradePanelButton;
+        public final ForgeConfigSpec.BooleanValue showViewCellSlots;
+        public final ForgeConfigSpec.BooleanValue animatePanelMovement;
+        public final ForgeConfigSpec.BooleanValue snapPanelMovement;
         public final ForgeConfigSpec.EnumValue<TerminalWidthMode> terminalWidthMode;
 
         Client() {
@@ -20,6 +30,18 @@ public class MyotusClientConfig {
             this.showUpgradePanelButton = builder
                     .comment("Whether to show the upgrade panel toggle button in the terminal left toolbar.")
                     .define("showUpgradePanelButton", true);
+            this.showViewCellSlots = builder
+                    .comment("Whether terminals should expose view cell slots.")
+                    .define("showViewCellSlots", true);
+            builder.pop();
+
+            builder.push("terminalModules");
+            animatePanelMovement = builder
+                    .comment("Whether to animate large terminal panel relocations.")
+                    .define("animatePanelMovement", true);
+            snapPanelMovement = builder
+                    .comment("Snap dragged module panels to nearby terminal and module edges.")
+                    .define("snapPanelMovement", true);
             builder.pop();
 
             builder.push("terminal");
@@ -39,5 +61,18 @@ public class MyotusClientConfig {
             spec.save();
         }
 
+        public void registerTerminalModulePosition(ForgeConfigSpec.ConfigValue<List<Integer>> savedPosition) {
+            additionalPanelPositions.add(Objects.requireNonNull(savedPosition, "savedPosition"));
+        }
+
+        public void resetPanelPositions() {
+            for (var position : additionalPanelPositions) {
+                position.set(List.of());
+            }
+            for (var position : additionalPanelPositions) {
+                position.save();
+            }
+            TerminalModulePositions.resetAll();
+        }
     }
 }

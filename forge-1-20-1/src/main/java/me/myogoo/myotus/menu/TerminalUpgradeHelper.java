@@ -4,7 +4,7 @@ import me.myogoo.myotus.client.TranslateKey;
 import appeng.api.inventories.InternalInventory;
 import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.Myotus;
-import me.myogoo.myotus.api.ITerminalUpgradeCard;
+import me.myogoo.myotus.api.ITerminalCard;
 import me.myogoo.myotus.item.MyotusUpgradeCardItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -176,7 +176,7 @@ public class TerminalUpgradeHelper {
     }
 
     private static boolean isVisibleUpgradeCard(Item item) {
-        if (!(item instanceof ITerminalUpgradeCard)) {
+        if (!(item instanceof ITerminalCard card) || !card.isAvailable()) {
             return false;
         }
 

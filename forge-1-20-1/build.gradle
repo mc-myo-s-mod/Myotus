@@ -88,7 +88,24 @@ mixin {
     config "${mod_id}.mixins.json"
 }
 
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+    maven {
+        url = 'https://maven.terraformersmc.com/'
+        content { includeGroup 'dev.emi' }
+    }
+}
+
 dependencies {
+    // Optional recipe-viewer bridges.
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-common-api:15.74.0.233')
+    testImplementation fg.deobf('mezz.jei:jei-1.20.1-common-api:15.74.0.233')
+    testImplementation 'org.junit.platform:junit-platform-launcher'
+    compileOnly fg.deobf('dev.emi:emi-forge:1.1.22+1.20.1')
+
     // Optional sorting integration; never bundled or required at runtime.
     compileOnly fg.deobf("curse.maven:inventory-sorter-240633:7188685")
     testRuntimeOnly fg.deobf("curse.maven:inventory-sorter-240633:7188685")

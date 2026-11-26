@@ -1,12 +1,13 @@
 package me.myogoo.myotus.client;
 
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import appeng.client.gui.Icon;
+import appeng.client.gui.style.TextureTransform;
+import appeng.client.gui.widgets.Scrollbar;
 import appeng.menu.slot.AppEngSlot;
+import me.myogoo.myotus.config.MyotusClientConfig;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,27 +19,26 @@ import appeng.client.Point;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.ICompositeWidget;
 import appeng.client.gui.style.Blitter;
+import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
 
 /**
  * MEStorageScreen 위에 떠 있는(floating) 드래그 가능한 서브스크린 패널.
  * Mekanism의 GuiWindow 패턴을 참고하여 구현.
- * 터미널 업그레이드 슬롯 5개를 세로로 표시합니다.
+ * ViewCell 5개를 세로로 표시합니다.
  */
 public class TerminalUpgradePanel implements ICompositeWidget {
 
     public static final String WIDGET_ID = "myotus_terminal_upgrade_panel";
 
     private static final int SLOT_SIZE = 18;
-    private static final int PADDING = 7;
+    private static final int PADDING = 5;
     private static final int SLOT_COUNT = 5;
+    private static final int SCROLLBAR_WIDTH = 7;
+    private static final int SCROLLBAR_INSET = 2;
 
-    private static final int PANEL_WIDTH = PADDING + SLOT_SIZE + PADDING;
     private static final int PANEL_HEIGHT = PADDING + (SLOT_SIZE * SLOT_COUNT) + PADDING;
-    private static final int HIDDEN_SLOT_X = -9999;
-    private static final int HIDDEN_SLOT_Y = -9999;
 
-    private static final Blitter BACKGROUND = Blitter.texture("guis/extra_panels.png", 128, 128);
 
     // 패널 위치 (screen-relative 좌표, guiLeft/guiTop을 기준)
     private int x;
@@ -49,14 +49,23 @@ public class TerminalUpgradePanel implements ICompositeWidget {
 
     // 가시성
     private boolean visible = false;
+    private boolean slotsHidden = false;
+
+    private final List<Slot> viewCellSlots;
     private final List<Slot> upgradeSlots;
-    private final Map<Slot, SlotState> hiddenSlots = new IdentityHashMap<>();
+    private final Scrollbar scrollbar = new Scrollbar(Scrollbar.SMALL);
 
     private final MEStorageMenu menu;
+    private final boolean isAe2WtlibScreen;
 
-    public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth) {
+    public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth, boolean isAe2WtlibScreen) {
         this.menu = menu;
+        this.isAe2WtlibScreen = isAe2WtlibScreen;
+        this.viewCellSlots = menu.getSlots(SlotSemantics.VIEW_CELL);
         this.upgradeSlots = menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT);
+        scrollbar.setCaptureMouseWheel(false);
+        scrollbar.setHeight(SLOT_COUNT * SLOT_SIZE - 2);
+        scrollbar.setRange(0, Math.max(0, upgradeSlots.size() - SLOT_COUNT), 1);
         setPosition(new Point(terminalScreenWidth, 0));
         configureUpgradeSlots(menu);
         hideSlots();
@@ -79,42 +88,37 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     public void setVisible(boolean visible) {
         this.visible = visible;
         if (!visible) {
+            scrollbar.onMouseUp(Point.ZERO, 0);
             hideSlots(); // 닫힐 때 슬롯 숨김
+        } else {
+            slotsHidden = false;
         }
     }
 
     private void hideSlots() {
-        hideSlotList(upgradeSlots);
+        if (slotsHidden) {
+            return;
+        }
+        hideViewCellSlots();
+        for (Slot slot : upgradeSlots) {
+            slot.x = -10000;
+            slot.y = -10000;
+        }
+        slotsHidden = true;
     }
 
-    private void hideSlotList(List<Slot> slots) {
-        for (Slot slot : slots) {
-            hideSlot(slot);
+    private void hideViewCellSlots() {
+        for (Slot slot : viewCellSlots) {
+            slot.x = -10000;
+            slot.y = -10000;
         }
-    }
-
-    private void hideSlot(Slot slot) {
-        hiddenSlots.computeIfAbsent(slot, SlotState::capture);
-        if (slot instanceof AppEngSlot appEngSlot) {
-            appEngSlot.setActive(false);
-        }
-        slot.x = HIDDEN_SLOT_X;
-        slot.y = HIDDEN_SLOT_Y;
-    }
-
-    private void showSlotAt(Slot slot, int x, int y) {
-        SlotState state = hiddenSlots.remove(slot);
-        if (state != null) {
-            state.restore(slot);
-        }
-        slot.x = x;
-        slot.y = y;
     }
 
     @Override
     public void setPosition(Point position) {
         this.x = position.getX();
         this.y = position.getY();
+        positionScrollbar();
     }
 
     @Override
@@ -124,12 +128,13 @@ public class TerminalUpgradePanel implements ICompositeWidget {
 
     @Override
     public Rect2i getBounds() {
-        return new Rect2i(x, y, PANEL_WIDTH, PANEL_HEIGHT);
+        return new Rect2i(x, y, getPanelWidth(), PANEL_HEIGHT);
     }
 
     @Override
     public void populateScreen(Consumer<AbstractWidget> addWidget, Rect2i bounds, AEBaseScreen<?> screen) {
         this.screenOrigin = Point.fromTopLeft(bounds);
+        positionScrollbar();
     }
 
     @Override
@@ -138,20 +143,42 @@ public class TerminalUpgradePanel implements ICompositeWidget {
             hideSlots();
             return;
         }
-        // 패널 내 첫 번째 슬롯 좌표 (screen-relative: guiLeft/top 기준)
-        int slotStartX = this.x;
+        slotsHidden = false;
+        scrollbar.setRange(0, Math.max(0, upgradeSlots.size() - SLOT_COUNT), 1);
+        positionScrollbar();
+
+        int slotStartX = this.x + (isAe2WtlibScreen ? 5 : 1);
         int slotStartY = this.y + PADDING;
 
-        for (int i = 0; i < Math.min(SLOT_COUNT, upgradeSlots.size()); i++) {
+        boolean showViewCell = showViewCellSlots();
+
+        if (showViewCell) {
+            hideViewCellSlots();
+            for (int i = 0; i < Math.min(SLOT_COUNT, viewCellSlots.size()); i++) {
+                Slot slot = viewCellSlots.get(i);
+                slot.x = slotStartX;
+                slot.y = slotStartY + i * MyoSlotBlitter.SLOT + 1;
+            }
+        } else {
+            hideViewCellSlots();
+        }
+
+        // 오른쪽 열 (UpgradeSlot) - 틈 없이 바로 붙게 설정
+        int rightColX = slotStartX + (showViewCell ? MyoSlotBlitter.SLOT : 0);
+        int firstVisibleSlot = scrollbar.getCurrentScroll();
+        for (int i = 0; i < upgradeSlots.size(); i++) {
             Slot slot = upgradeSlots.get(i);
-            showSlotAt(slot, slotStartX + 8, slotStartY + i * SLOT_SIZE + 1);
+            int row = i - firstVisibleSlot;
+            if (row >= 0 && row < SLOT_COUNT) {
+                slot.x = rightColX;
+                slot.y = slotStartY + row * MyoSlotBlitter.SLOT + 1;
+            } else {
+                slot.x = -10000;
+                slot.y = -10000;
+            }
         }
     }
 
-    /**
-     * 최상단 렌더링을 위해 외부에서 직접 호출.
-     * z-index를 높여서 다른 UI 요소 위에 렌더링합니다.
-     */
     @Override
     public void drawBackgroundLayer(GuiGraphics guiGraphics, Rect2i bounds, Point mouse) {
         if (!visible) {
@@ -159,56 +186,71 @@ public class TerminalUpgradePanel implements ICompositeWidget {
         }
 
         guiGraphics.pose().pushPose();
-        //guiGraphics.pose().translate(0, 0, 1);
 
-        // extra_panels.png를 이용하여 바탕화면과 본 스크린이 자연스럽게 이어지도록 그립니다.
-        // 드래그 핸들이나 Icon.SLOT_BACKGROUND는 그리지 않아서 슬롯 내장 배경(아이콘)이 보이게 합니다.
-        int slotOriginX = screenOrigin.getX() + this.x;
-        int slotOriginY = screenOrigin.getY() + this.y + PADDING;
-
+        int xl = screenOrigin.getX() + this.x;
+        int slotOriginY = screenOrigin.getY() + this.y;
+        boolean showViewCell = showViewCellSlots();
         for (int i = 0; i < SLOT_COUNT; i++) {
             boolean borderTop = (i == 0);
             boolean borderBottom = (i == SLOT_COUNT - 1);
-            drawSlotPart(guiGraphics, slotOriginX, slotOriginY + i * SLOT_SIZE, borderTop, borderBottom);
+
+            int yOffset = slotOriginY + i * MyoSlotBlitter.SLOT;
+            int xm = xl + (isAe2WtlibScreen ? MyoSlotBlitter.PADDING : MyoSlotBlitter.LEFT_PADDING);
+            int xmg = xm + MyoSlotBlitter.SLOT;
+            int xm2 = xmg;
+            int xr = (showViewCell ? xm2 : xm) + MyoSlotBlitter.SLOT;
+            if (borderTop) {
+                MyoSlotBlitter.topLeft(guiGraphics, xl, yOffset, isAe2WtlibScreen);
+                MyoSlotBlitter.topMiddle(guiGraphics, xm, yOffset);
+                if (showViewCell) {
+                    MyoSlotBlitter.gapTop(guiGraphics, xmg, yOffset);
+                    MyoSlotBlitter.topMiddle(guiGraphics, xm2, yOffset);
+                }
+                MyoSlotBlitter.topRight(guiGraphics, xr, yOffset);
+            } else if (borderBottom) {
+                int y = yOffset + MyoSlotBlitter.SLOT + MyoSlotBlitter.PADDING;
+                MyoSlotBlitter.bottomLeft(guiGraphics, xl, y, isAe2WtlibScreen);
+                MyoSlotBlitter.bottomMiddle(guiGraphics, xm, y);
+                if (showViewCell) {
+                    MyoSlotBlitter.gapBottom(guiGraphics, xmg, y);
+                    MyoSlotBlitter.bottomMiddle(guiGraphics, xm2, y);
+                }
+                MyoSlotBlitter.bottomRight(guiGraphics, xr, y);
+            }
+                int y = yOffset + MyoSlotBlitter.PADDING;
+                MyoSlotBlitter.leftMiddle(guiGraphics, xl, y, isAe2WtlibScreen);
+                MyoSlotBlitter.slot(guiGraphics, xm, y);
+                if (showViewCell) {
+                    MyoSlotBlitter.gapMiddle(guiGraphics, xmg, y);
+                    MyoSlotBlitter.slot(guiGraphics, xm2, y);
+                }
+                MyoSlotBlitter.rightMiddle(guiGraphics, xr, y);
+
         }
+
+        if (scrolling()) {
+            Rect2i track = scrollbar.getBounds();
+            guiGraphics.fill(screenOrigin.getX() + track.getX(), screenOrigin.getY() + track.getY(),
+                    screenOrigin.getX() + track.getX() + SCROLLBAR_WIDTH,
+                    screenOrigin.getY() + track.getY() + track.getHeight(), 0xff363636);
+        }
+
         guiGraphics.pose().popPose();
-    }
-
-
-    private static void drawSlotPart(GuiGraphics guiGraphics, int x, int y,
-            boolean borderTop, boolean borderBottom) {
-        int srcX = 0;
-        int srcY = PADDING;
-        int srcWidth = 32;
-        int srcHeight = SLOT_SIZE;
-
-//        if (borderLeft) {
-//            x -= PADDING;
-//            srcX = 0;
-//            // srcWidth += PADDING;
-//        }
-//        if (borderRight) {
-//            x -= PADDING;
-//            srcWidth += PADDING;
-//        }
-        if (borderTop) {
-            y -= 7;
-            srcY = 0;
-            srcHeight += PADDING;
-        }
-        if (borderBottom) {
-            srcHeight += PADDING;
-        }
-
-        BACKGROUND.src(srcX, srcY, srcWidth, srcHeight).dest(x, y).blit(guiGraphics);
     }
 
     @Override
     public void drawForegroundLayer(GuiGraphics guiGraphics, Rect2i bounds, Point mouse) {
-        // 현재 단계에서는 추가 foreground 렌더링 없음
+        if (visible && scrolling()) {
+            scrollbar.drawForegroundLayer(guiGraphics, bounds, mouse);
+        }
     }
 
-    // --- 드래그 핸들링 ---
+    @Override
+    public void tick() {
+        if (scrolling()) {
+            scrollbar.tick();
+        }
+    }
 
     @Override
     public boolean onMouseDown(Point mousePos, int button) {
@@ -216,20 +258,46 @@ public class TerminalUpgradePanel implements ICompositeWidget {
             return false;
         }
 
-        // 패널 영역 내 클릭인 경우
         if (mousePos.isIn(getBounds())) {
-            // 슬롯 영역 위에 있으면 이 이벤트를 소비하지 않고 스크린(Slot 처리기)으로 넘김
+            if (scrolling() && mousePos.isIn(scrollbar.getBounds())) {
+                return scrollbar.onMouseDown(mousePos, button);
+            }
             if (isOverSlot(mousePos)) {
                 return false;
             }
-            // 그 외의 패널 배경 클릭은 소비하여 뒤쪽 GUI 클릭 방지
             return true;
         }
 
         return false;
     }
 
+    @Override
+    public boolean wantsAllMouseUpEvents() {
+        return true;
+    }
+
+    @Override
+    public boolean onMouseUp(Point mousePos, int button) {
+        return scrollbar.onMouseUp(mousePos, button);
+    }
+
+    @Override
+    public boolean onMouseDrag(Point mousePos, int button) {
+        return scrolling() && scrollbar.onMouseDrag(mousePos, button);
+    }
+
+    @Override
+    public boolean onMouseWheel(Point mousePos, double delta) {
+        return visible && scrolling() && mousePos.isIn(getBounds()) && scrollbar.onMouseWheel(mousePos, delta);
+    }
+
     private boolean isOverSlot(Point mousePos) {
+        if (showViewCellSlots()) {
+            for (Slot slot : viewCellSlots) {
+                if (isMouseOverSlot(mousePos, slot))
+                    return true;
+            }
+        }
         for (Slot slot : upgradeSlots) {
             if (isMouseOverSlot(mousePos, slot))
                 return true;
@@ -248,22 +316,100 @@ public class TerminalUpgradePanel implements ICompositeWidget {
             exclusionZones.add(new Rect2i(
                     screenBounds.getX() + x,
                     screenBounds.getY() + y,
-                    PANEL_WIDTH,
+                    getPanelWidth(),
                     PANEL_HEIGHT));
         }
     }
 
-    private record SlotState(int x, int y, boolean active) {
-        private static SlotState capture(Slot slot) {
-            return new SlotState(slot.x, slot.y, slot.isActive());
+    public int getPanelWidth() {
+        return getSlotPanelWidth() + (scrolling() ? SCROLLBAR_WIDTH - SCROLLBAR_INSET : 0);
+    }
+
+    private int getSlotPanelWidth() {
+        int leftPadding = isAe2WtlibScreen ? PADDING : MyoSlotBlitter.LEFT_PADDING;
+        return leftPadding + (showViewCellSlots() ? (SLOT_SIZE * 2) : SLOT_SIZE) + PADDING;
+    }
+
+    private boolean scrolling() {
+        return upgradeSlots.size() > SLOT_COUNT;
+    }
+
+    private void positionScrollbar() {
+        scrollbar.setPosition(new Point(x + getSlotPanelWidth() - SCROLLBAR_INSET, y + PADDING + 1));
+    }
+
+    private boolean showViewCellSlots() {
+        return MyotusClientConfig.CLIENT.showViewCellSlots.get() && !viewCellSlots.isEmpty();
+    }
+
+    static class MyoSlotBlitter {
+        private static final Blitter BACKGROUND = Blitter.texture("guis/extra_panels.png", 128, 128);
+        private static final int PADDING = 5;
+        private static final int LEFT_PADDING = 1;
+        private static final int SLOT = 18;
+
+        static void topRight(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, 0, PADDING, PADDING).dest(x, y).blit(guiGraphics);
         }
 
-        private void restore(Slot slot) {
-            if (slot instanceof AppEngSlot appEngSlot) {
-                appEngSlot.setActive(active);
+        static void topMiddle(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(LEFT_PADDING, 0, SLOT, PADDING).dest(x, y).blit(guiGraphics);
+        }
+
+        static void topLeft(GuiGraphics guiGraphics, int x, int y, boolean isAe2wtlib) {
+            if (isAe2wtlib) {
+                BACKGROUND.src(17, 0, PADDING, PADDING).copy().transform(TextureTransform.MIRROR_H).dest(x, y).blit(guiGraphics);
+            } else {
+                BACKGROUND.src(0, 0, 1, PADDING).dest(x, y).blit(guiGraphics);
             }
-            slot.x = x;
-            slot.y = y;
+        }
+
+        static void bottomRight(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, 22, PADDING, PADDING).dest(x, y).blit(guiGraphics);
+        }
+
+        static void bottomMiddle(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(LEFT_PADDING, 22, SLOT, PADDING).dest(x, y).blit(guiGraphics);
+        }
+
+        static void bottomLeft(GuiGraphics guiGraphics, int x, int y, boolean isAe2wtlib) {
+            if (isAe2wtlib) {
+                BACKGROUND.src(17, 22, PADDING, PADDING).copy().transform(TextureTransform.MIRROR_H).dest(x, y).blit(guiGraphics);
+            } else {
+                BACKGROUND.src(0, 22, 1, PADDING).dest(x, y).blit(guiGraphics);
+            }
+        }
+
+        static void rightMiddle(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, PADDING, PADDING, SLOT).dest(x, y).blit(guiGraphics);
+        }
+
+        static void leftMiddle(GuiGraphics guiGraphics, int x, int y, boolean isAe2wtlib) {
+            if (isAe2wtlib) {
+                BACKGROUND.src(17, 6, PADDING, SLOT).copy().transform(TextureTransform.MIRROR_H).dest(x, y).blit(guiGraphics);
+            } else {
+                BACKGROUND.src(0, 5, 1, SLOT).dest(x, y).blit(guiGraphics);
+            }
+        }
+
+        static void gapTop(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, 0, 1, PADDING).dest(x, y).blit(guiGraphics);
+        }
+
+        static void gapBottom(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, 22, 1, PADDING).dest(x, y).blit(guiGraphics);
+        }
+
+        static void gapMiddle(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(17, PADDING, 1, SLOT).dest(x, y).blit(guiGraphics);
+        }
+
+        static void slot(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(LEFT_PADDING, 5, SLOT, SLOT).dest(x, y).blit(guiGraphics);
+        }
+
+        static void equipmentSlot(GuiGraphics guiGraphics, int x, int y) {
+            BACKGROUND.src(0, 5, SLOT, SLOT).dest(x, y).blit(guiGraphics);
         }
     }
 }
