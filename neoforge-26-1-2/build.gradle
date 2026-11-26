@@ -59,8 +59,10 @@ sourceSets {
         resources.srcDir files(generatedCommonResourcesDir).builtBy(syncMyotusCommonResources)
         resources.srcDir 'src/generated/resources'
     }
-    test {
+    commonTest {
         java.srcDir '../common/src/test/java'
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += output + sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
     gameTest {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
@@ -81,6 +83,17 @@ tasks.withType(JavaCompile).configureEach {
 
 tasks.withType(Test).configureEach {
     useJUnitPlatform()
+}
+
+def commonTest = tasks.register('commonTest', Test) {
+    description = 'Runs shared common unit tests without FML mod scanning.'
+    group = LifecycleBasePlugin.VERIFICATION_GROUP
+    testClassesDirs = sourceSets.commonTest.output.classesDirs
+    classpath = sourceSets.commonTest.runtimeClasspath
+    useJUnitPlatform()
+}
+tasks.named('check') {
+    dependsOn commonTest
 }
 
 tasks.withType(Javadoc).configureEach {
@@ -115,6 +128,11 @@ neoForge {
             mappingsVersion = project.parchment_mappings_version
             minecraftVersion = project.parchment_minecraft_version
         }
+    }
+
+    unitTest {
+        enable()
+        testedMod = mods.myotus
     }
 
     runs {
@@ -185,6 +203,13 @@ dependencies {
     testImplementation 'org.apache.maven:maven-artifact:3.8.5'
     testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.1'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    commonTestImplementation 'org.junit.jupiter:junit-jupiter:5.10.3'
+    commonTestImplementation 'org.mockito:mockito-junit-jupiter:5.20.0'
+    commonTestImplementation 'org.ow2.asm:asm:9.9.1'
+    commonTestImplementation 'org.apache.maven:maven-artifact:3.8.5'
+    commonTestRuntimeOnly 'org.slf4j:slf4j-simple:2.0.1'
+    commonTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     compileOnly "org.appliedenergistics:guideme:${Guideme_version}:api"
     runtimeOnly "org.appliedenergistics:guideme:${Guideme_version}"

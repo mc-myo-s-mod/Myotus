@@ -129,6 +129,22 @@ public final class MyoExperienceGameTests {
                     MyoExperienceGameTests::wirelessUpgradeFullInventoryPreservesRawRemainders),
             test("wireless_upgrade_legacy_identity_and_destination_protection", 20,
                     MyoExperienceGameTests::wirelessUpgradeLegacyIdentityAndDestinationProtection),
+            test("test_slots_follow_subclass_and_retain_native_rules", 20,
+                    TerminalEquipmentGameTests::testSlotsFollowSubclassAndRetainNativeRules),
+            test("removed_modules_preserve_gear_and_reject_all_equipment_clicks", 20,
+                    TerminalEquipmentGameTests::removedModulesPreserveGearAndRejectAllEquipmentClicks),
+            test("shared_module_removal_preserves_both_armor_click_orders", 20,
+                    TerminalEquipmentGameTests::sharedModuleRemovalPreservesBothArmorClickOrders),
+            test("shared_module_removal_during_armor_drag_preserves_cursor", 20,
+                    TerminalEquipmentGameTests::sharedModuleRemovalDuringArmorDragPreservesCursor),
+            test("stale_armor_click_after_shared_module_removal_resets_drag", 20,
+                    TerminalEquipmentGameTests::staleArmorClickAfterSharedModuleRemovalResetsDrag),
+            test("shared_module_removal_prevents_pickup_all_from_disabled_equipment", 20,
+                    TerminalEquipmentGameTests::sharedModuleRemovalPreventsPickupAllFromDisabledEquipment),
+            test("shift_click_moves_equipment_to_inventory_and_inventory_to_me", 20,
+                    TerminalEquipmentGameTests::shiftClickMovesEquipmentToInventoryAndInventoryToMe),
+            test("offhand_terminal_host_cannot_be_moved_through_module", 20,
+                    TerminalEquipmentGameTests::offhandTerminalHostCannotBeMovedThroughModule),
             test("optional_integration_recipes_load", 20,
                     MyoExperienceGameTests::optionalIntegrationRecipesLoad)
     );
@@ -674,7 +690,7 @@ public final class MyoExperienceGameTests {
         var card = MyoItems.MYOTUS_UPGRADE_CARD.get();
         var cardStack = new ItemStack(card);
 
-        assertEquals(helper, PlayerUpgradeContainer.SIZE, upgradeSlots.size(),
+        assertEquals(helper, MyotusConfig.SERVER.terminalUpgradeSlots.get().intValue(), upgradeSlots.size(),
                 "MEStorageMenu mixin should add all Myotus upgrade slots");
         assertTrue(helper, !upgradeSlots.getFirst().mayPlace(new ItemStack(Items.STICK)),
                 "A normal item must be rejected by the terminal upgrade slot");

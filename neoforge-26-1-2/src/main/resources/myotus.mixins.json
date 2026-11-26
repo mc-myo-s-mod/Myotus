@@ -6,9 +6,12 @@
   "mixins": [
     "ae2wtlib.WUTRecipeMixin",
     "ae2.AbstractTerminalPartMixin",
+    "ae2.AEBaseMenuAccessor",
     "ae2.AEBaseMenuMixin",
     "ae2.MEStorageMenuMixin",
     "minecraft.AbstractContainerMenuMixin",
+    "minecraft.SlotAccessor",
+    "minecraft.ServerPlayerMixin",
     "inventorysorter.InventorySorterContextAccessor",
     "inventorysorter.InventorySorterServerMixin"
   ],
@@ -16,6 +19,7 @@
     "inventorysorter.InventorySorterClientMixin",
     "ipn.GeneralInventoryActionsMixin",
     "ipn.ContainerScreenEventHandlerMixin",
+    "ae2.AEBaseScreenMixin",
     "ae2.AEBaseScreenWidthMixin",
     "ae2.StyleManagerMixin",
     "ae2.MEStorageScreenWidthMixin",
@@ -23,6 +27,8 @@
     "ae2.MEStorageScreenMixin",
     "ae2.ScreenStyleAccessor",
     "ae2.WidgetContainerAccessor",
+    "ae2.WidgetContainerMixin",
+    "minecraft.AbstractContainerScreenMixin",
     "guideme.GuideMeAddonMixin"
   ],
   "injectors": {
