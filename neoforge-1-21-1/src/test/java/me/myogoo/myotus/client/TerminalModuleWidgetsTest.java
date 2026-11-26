@@ -1,5 +1,6 @@
 package me.myogoo.myotus.client;
 
+import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
 import appeng.client.Point;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.ICompositeWidget;
@@ -259,8 +260,8 @@ class TerminalModuleWidgetsTest {
     void exposedPanelClickRaisesItWithoutChangingWidgetOrderAndSurvivesUpdates() {
         Item firstCard = card();
         Item secondCard = card();
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         TerminalModuleWidgets.register(firstCard, (screen, stack) -> first);
         TerminalModuleWidgets.register(secondCard, (screen, stack) -> second);
         var modules = new TerminalModuleWidgets();
@@ -288,8 +289,8 @@ class TerminalModuleWidgetsTest {
 
     @Test
     void nativeSlotClickBypassesOtherWidgetsWithoutCapturingAndFiltersCoveredSlots() {
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         var modules = modules(first, second);
         Slot firstSlot = mock(Slot.class);
         Slot secondSlot = mock(Slot.class);
@@ -317,8 +318,8 @@ class TerminalModuleWidgetsTest {
 
     @Test
     void movingPanelBlocksItsOwnAndCoveredSlotsButNotExposedSlots() {
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         var modules = modules(first, second);
         Slot firstSlot = mock(Slot.class);
         Slot secondSlot = mock(Slot.class);
@@ -342,8 +343,8 @@ class TerminalModuleWidgetsTest {
 
     @Test
     void dragStaysCapturedAcrossAnotherPanelAndOutsideUntilLeftRelease() {
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         var modules = modules(first, second);
         Point grip = new Point(5, 2);
         Point overSecond = new Point(35, 15);
@@ -365,8 +366,8 @@ class TerminalModuleWidgetsTest {
 
     @Test
     void wheelOverNonScrollingPanelIsConsumedWithoutLeakingToBackPanel() {
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         var modules = modules(first, second);
         Point overlap = new Point(15, 15);
         assertEquals(Boolean.TRUE, modules.onMouseWheel(overlap, -1));
@@ -379,8 +380,8 @@ class TerminalModuleWidgetsTest {
     void removedOrHiddenPanelReleasesCaptureWithoutBlockingFurtherInput() {
         Item firstCard = card();
         Item secondCard = card();
-        TerminalEquipmentPanel first = panel(0);
-        TerminalEquipmentPanel second = panel(10);
+        ScrollableSlotModuleWidget first = panel(0);
+        ScrollableSlotModuleWidget second = panel(10);
         TerminalModuleWidgets.register(firstCard, (screen, stack) -> first);
         TerminalModuleWidgets.register(secondCard, (screen, stack) -> second);
         var modules = new TerminalModuleWidgets();
@@ -406,7 +407,7 @@ class TerminalModuleWidgetsTest {
         assertNull(modules.onMouseUp(secondGrip, 0));
     }
 
-    private static TerminalModuleWidgets modules(TerminalEquipmentPanel first, TerminalEquipmentPanel second) {
+    private static TerminalModuleWidgets modules(ScrollableSlotModuleWidget first, ScrollableSlotModuleWidget second) {
         Item firstCard = card();
         Item secondCard = card();
         TerminalModuleWidgets.register(firstCard, (screen, stack) -> first);
@@ -416,8 +417,8 @@ class TerminalModuleWidgetsTest {
         return modules;
     }
 
-    private static TerminalEquipmentPanel panel(int x) {
-        TerminalEquipmentPanel panel = mock(TerminalEquipmentPanel.class);
+    private static ScrollableSlotModuleWidget panel(int x) {
+        ScrollableSlotModuleWidget panel = mock(ScrollableSlotModuleWidget.class);
         when(panel.getBounds()).thenReturn(new Rect2i(x, 0, 30, 30));
         when(panel.isVisible()).thenReturn(true);
         return panel;

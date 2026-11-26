@@ -4,6 +4,7 @@ import appeng.api.implementations.menuobjects.ItemMenuHost;
 import appeng.api.storage.ITerminalHost;
 import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
+import me.myogoo.myotus.mixin.minecraft.SlotAccessor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -17,6 +18,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class TerminalModuleSlotTest {
+    @Test
+    void forwardsSwapCraftToNativeSlot() {
+        Slot nativeSlot = mock(Slot.class);
+        TerminalModuleSlot slot = new TerminalModuleSlot(mock(MEStorageMenu.class), nativeSlot, mock(Item.class));
+        slot.onSwapCraft(3);
+        verify((SlotAccessor) nativeSlot).myotus$onSwapCraft(3);
+    }
+
     @Test
     void cardRemovalImmediatelyRejectsUserMutationsButAllowsContentsSync() {
         MEStorageMenu menu = mock(MEStorageMenu.class);

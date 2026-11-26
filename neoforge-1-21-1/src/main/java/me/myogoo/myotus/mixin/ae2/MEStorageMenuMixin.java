@@ -15,6 +15,7 @@ import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
 import me.myogoo.myotus.menu.TerminalModuleMenu;
+import me.myogoo.myotus.menu.TerminalModuleLifecycleBridge;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,7 +30,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = MEStorageMenu.class, remap = false)
-public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalModuleMenu {
+public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalModuleMenu, TerminalModuleLifecycleBridge {
 
     @Unique
     private final TerminalModuleSlots.State myotus$moduleSlots = new TerminalModuleSlots.State();
@@ -48,6 +49,17 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
 
     @Unique
     private boolean myotus$upgradeLifecycleStarted;
+
+    @Unique
+    private boolean myotus$terminalClosed;
+
+    @Override
+    public boolean myotus$prepareTerminalClose() {
+        if (myotus$terminalClosed) return false;
+        myotus$terminalClosed = true;
+        if (myotus$upgradeLifecycleStarted) myotus$checkUpgradeSlotChanges();
+        return true;
+    }
 
     private MEStorageMenuMixin(MenuType<?> menuType, int id, Inventory playerInventory, Object host) {
         super(menuType, id, playerInventory, host);

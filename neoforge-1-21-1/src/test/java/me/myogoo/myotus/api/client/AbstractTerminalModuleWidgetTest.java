@@ -6,6 +6,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 import appeng.client.Point;
+import appeng.menu.SlotSemantic;
+import appeng.menu.SlotSemantics;
+import appeng.menu.me.common.MEStorageMenu;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -103,6 +106,46 @@ class AbstractTerminalModuleWidgetTest {
     void slotlessWidgetDoesNotClaimNativeSlots() {
         var widget = new Probe(40, 30, null, false, new AtomicLong());
         assertFalse(widget.ownsSlot(mock(Slot.class)));
+    }
+
+
+    @Test
+    void slotWidgetManagesSlotOwnershipVisibilityAndClickPassThrough() {
+        SlotSemantic semantic = SlotSemantics.register("myotus_test_abstract_slot_widget", false);
+        Slot activeSlot = new Slot(new net.minecraft.world.SimpleContainer(1), 0, 0, 0);
+        Slot inactiveSlot = mock(Slot.class);
+        when(inactiveSlot.isActive()).thenReturn(false);
+        MEStorageMenu menu = mock(MEStorageMenu.class);
+        when(menu.getSlots(semantic)).thenReturn(List.of(activeSlot, inactiveSlot));
+
+        var widget = new AbstractSlotTerminalModuleWidget(menu, semantic, 40, 40,
+                (TerminalModulePositionStore) null, () -> false, System::nanoTime, () -> false) {
+            @Override
+            protected void updateSlotPositions() {
+                getSlots().getFirst().x = getX() + 6;
+                getSlots().getFirst().y = getY() + 10;
+                getSlots().get(1).x = getX() + 6;
+                getSlots().get(1).y = getY() + 28;
+            }
+        };
+
+        assertTrue(widget.ownsSlot(activeSlot));
+        assertTrue(widget.ownsSlot(inactiveSlot));
+        assertFalse(widget.ownsSlot(mock(Slot.class)));
+
+        widget.layout(new Point(10, 20), new Rect2i(0, 0, 200, 200), bounds -> true);
+        assertEquals(16, activeSlot.x);
+        assertEquals(30, activeSlot.y);
+        assertEquals(-10000, inactiveSlot.x);
+        assertEquals(-10000, inactiveSlot.y);
+
+        assertFalse(widget.onMouseDown(new Point(20, 35), 0), "Active slot area must pass clicks through");
+        assertTrue(widget.onMouseDown(new Point(38, 35), 0), "Non-slot background must be consumed");
+
+        widget.layout(Point.ZERO, new Rect2i(0, 0, 10, 10), bounds -> false);
+        assertFalse(widget.isVisible());
+        assertEquals(-10000, activeSlot.x);
+        assertEquals(-10000, activeSlot.y);
     }
 
     @SuppressWarnings("unchecked")

@@ -3,6 +3,7 @@ package me.myogoo.myotus.api.terminal;
 import appeng.menu.me.common.MEStorageMenu;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -25,6 +26,14 @@ public interface ITerminalModuleProvider {
     default boolean isLayoutValid(MEStorageMenu menu) {
         return true;
     }
+
+    /** Called with the native slot before double-click collection. */
+    default boolean canTakeItemForPickAll(MEStorageMenu menu, Slot slot, ItemStack carried) {
+        return !(slot.container instanceof ResultContainer);
+    }
+
+    /** Called once when a terminal menu closes on the server. */
+    default void onMenuClose(MEStorageMenu menu) {}
 
     /** Called with the original native slot after Myotus checks creative-mode and module locks. */
     default ItemStack getCloneStack(Slot slot) {

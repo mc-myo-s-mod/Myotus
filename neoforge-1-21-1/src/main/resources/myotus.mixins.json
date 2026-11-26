@@ -10,6 +10,7 @@
     "ae2.MEStorageMenuMixin",
     "ae2wtlib.WUTRecipeMixin",
     "minecraft.AbstractContainerMenuMixin",
+    "minecraft.SlotAccessor",
     "minecraft.ServerPlayerMixin",
     "inventorysorter.InventorySorterContextAccessor",
     "inventorysorter.InventorySorterServerMixin",

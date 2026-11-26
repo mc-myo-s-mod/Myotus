@@ -1,5 +1,6 @@
 package me.myogoo.myotus.client;
 
+import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class TerminalEquipmentPanelTest {
+class ScrollableSlotModuleWidgetTest {
     private static final SlotSemantic FIVE_SLOT_MODULE = SlotSemantics.register("myotus_test_five_slots", false);
     private static final SlotSemantic SCROLLING_MODULE = SlotSemantics.register("myotus_test_scrolling_slots", false);
 
@@ -42,7 +43,7 @@ class TerminalEquipmentPanelTest {
         var clock = new AtomicLong();
         var menu = mock(MEStorageMenu.class);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(grid);
-        var panel = new TerminalEquipmentPanel(menu, FIVE_SLOT_MODULE, null, () -> true, clock::get) {
+        var panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, () -> true, clock::get) {
             private final Object initialized = new Object();
             @Override public Rect2i getBounds() {
                 var bounds = super.getBounds();
@@ -94,8 +95,8 @@ class TerminalEquipmentPanelTest {
     void equipmentColumnsKeepRealSlotClicksAndRepositionWithoutOverlapping() {
         List<Slot> equipment = slots(5);
         List<Slot> curios = slots(9);
-        TerminalEquipmentPanel equipmentPanel = panel(FIVE_SLOT_MODULE, equipment);
-        TerminalEquipmentPanel curiosPanel = panel(SCROLLING_MODULE, curios);
+        ScrollableSlotModuleWidget equipmentPanel = panel(FIVE_SLOT_MODULE, equipment);
+        ScrollableSlotModuleWidget curiosPanel = panel(SCROLLING_MODULE, curios);
 
         for (int start : new int[] {202, 300}) {
             equipmentPanel.setPosition(new Point(start, 0));
@@ -128,7 +129,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void curiosScrollClampsAndHidesOffscreenOrInactiveSlots() {
         List<Slot> curios = slots(9);
-        TerminalEquipmentPanel panel = panel(SCROLLING_MODULE, curios);
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, curios);
         panel.setPosition(new Point(240, 10));
         Point mouse = new Point(246, 16);
         assertEquals(16, curios.getFirst().y);
@@ -159,7 +160,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void emptyCuriosPanelHasTooltipAndNoScrollbar() {
-        TerminalEquipmentPanel panel = panel(SCROLLING_MODULE, List.of());
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, List.of());
         panel.setPosition(new Point(200, 0));
         assertEquals(28, panel.getBounds().getHeight());
         assertEquals(28, panel.getBounds().getWidth());
@@ -172,7 +173,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void headerDragMovesSlotsAndMouseUpEndsDrag() {
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, equipment);
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, equipment);
         panel.setPosition(new Point(100, 20));
 
         assertTrue(panel.onMouseDown(new Point(102, 22), 0));
@@ -193,7 +194,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void slotClicksAndRightClickDoNotStartDragging() {
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, equipment);
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, equipment);
         panel.setPosition(new Point(100, 20));
 
         assertFalse(panel.onMouseDown(new Point(107, 27), 0));
@@ -206,7 +207,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void movedPositionSurvivesLayoutAndSetPosition() {
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, slots(5));
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, slots(5));
         Rect2i movementBounds = new Rect2i(0, 0, 400, 200);
         panel.layout(new Point(100, 20), movementBounds, bounds -> true);
         assertTrue(panel.onMouseDown(new Point(102, 22), 0));
@@ -223,7 +224,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void dragClampsToViewportAndRejectedPlacementKeepsOldPosition() {
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, slots(5));
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, slots(5));
         Rect2i movementBounds = new Rect2i(10, 20, 120, 100);
         panel.layout(new Point(50, 25), movementBounds, bounds -> true);
         assertTrue(panel.onMouseDown(new Point(51, 21), 0));
@@ -241,7 +242,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void layoutMovesPanelToDefaultWhenResizeMakesDraggedPositionInvalid() {
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, slots(5));
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, slots(5));
         Rect2i movementBounds = new Rect2i(0, 0, 300, 150);
         panel.layout(new Point(20, 20), movementBounds, bounds -> true);
         assertTrue(panel.onMouseDown(new Point(22, 22), 0));
@@ -272,7 +273,7 @@ class TerminalEquipmentPanelTest {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         List<Slot> equipment = slots(5);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(equipment);
-        TerminalEquipmentPanel panel = new TerminalEquipmentPanel(menu, FIVE_SLOT_MODULE, setting,
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
                 () -> false, System::nanoTime);
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         Point automatic = new Point(20, 20);
@@ -294,7 +295,7 @@ class TerminalEquipmentPanelTest {
         assertEquals(List.of(200, 80), preferred.get());
         verify(setting, times(1)).save();
 
-        TerminalEquipmentPanel reopened = new TerminalEquipmentPanel(menu, FIVE_SLOT_MODULE, setting,
+        ScrollableSlotModuleWidget reopened = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
                 () -> false, System::nanoTime);
         reopened.layout(automatic, viewport, bounds -> true);
         assertEquals(200, reopened.getBounds().getX());
@@ -327,7 +328,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void panelHidesWhenNoPlacementFitsAndReappearsWhenLayoutBecomesValid() {
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, equipment);
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, equipment);
         panel.layout(new Point(0, 0), new Rect2i(0, 0, 20, 20), bounds -> false);
         assertFalse(panel.isVisible());
         assertEquals(-10000, equipment.getFirst().x);
@@ -341,7 +342,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void draggingAfterScrollKeepsTheSameSlotsVisible() {
         List<Slot> curios = slots(9);
-        TerminalEquipmentPanel panel = panel(SCROLLING_MODULE, curios);
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, curios);
         panel.setPosition(new Point(240, 10));
         Point mouse = new Point(246, 16);
         assertTrue(panel.onMouseWheel(mouse, -1));
@@ -364,7 +365,7 @@ class TerminalEquipmentPanelTest {
     void largeDragUsesElapsedTimeAndKeepsSlotsAlignedAcrossRepeatedLayout() {
         AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         Point initial = new Point(20, 20);
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         panel.layout(initial, viewport, bounds -> true);
@@ -393,7 +394,7 @@ class TerminalEquipmentPanelTest {
     void smallDragIsImmediateButRetargetingAnActiveMovementStaysContinuous() {
         AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         panel.setPosition(new Point(20, 20));
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(58, 42), 0);
@@ -420,7 +421,7 @@ class TerminalEquipmentPanelTest {
     void rejectedDragKeepsPositionAndRecoveryAnimatesEvenBelowDistanceThreshold() {
         AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         panel.layout(new Point(10, 20), new Rect2i(0, 0, 400, 200), bounds -> bounds.getX() < 50);
         panel.onMouseDown(new Point(12, 22), 0);
         panel.onMouseDrag(new Point(102, 22), 0);
@@ -455,7 +456,7 @@ class TerminalEquipmentPanelTest {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         List<Slot> equipment = slots(5);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(equipment);
-        TerminalEquipmentPanel panel = new TerminalEquipmentPanel(menu, FIVE_SLOT_MODULE, setting,
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
                 () -> true, clock::get);
         Rect2i viewport = new Rect2i(0, 0, 400, 200);
         Point initial = new Point(20, 20);
@@ -491,7 +492,7 @@ class TerminalEquipmentPanelTest {
         AtomicLong clock = new AtomicLong();
         AtomicBoolean enabled = new AtomicBoolean(true);
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, enabled::get, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, enabled::get, clock);
         panel.setPosition(new Point(20, 20));
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(182, 102), 0);
@@ -509,7 +510,7 @@ class TerminalEquipmentPanelTest {
     void resizeAndHideCancelMotionWithoutResumingFromAnInvalidIntermediatePosition() {
         AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         panel.layout(new Point(20, 20), viewport, bounds -> true);
         panel.onMouseDown(new Point(22, 22), 0);
@@ -544,7 +545,7 @@ class TerminalEquipmentPanelTest {
     void movingCuriosPanelConsumesClicksWithoutRegrabAndPreservesScroll() {
         AtomicLong clock = new AtomicLong();
         List<Slot> curios = slots(9);
-        TerminalEquipmentPanel panel = animatedPanel(curios, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(curios, () -> true, clock);
         panel.setPosition(new Point(20, 20));
         assertTrue(panel.onMouseWheel(new Point(26, 26), -1));
         panel.updateBeforeRender();
@@ -580,7 +581,7 @@ class TerminalEquipmentPanelTest {
     @Test
     void exclusionStaysAtDragStartWhileSlotsMoveAndCommitsOnReleaseWithoutRender() {
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = panel(FIVE_SLOT_MODULE, equipment);
+        ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, equipment);
         Rect2i screen = new Rect2i(200, 50, 180, 220);
         panel.setPosition(new Point(-80, 20));
         panel.onMouseDown(new Point(-78, 22), 0);
@@ -608,7 +609,7 @@ class TerminalEquipmentPanelTest {
     void exclusionCommitsOnlyAfterBothDragAndFinalAnimationFinish() {
         AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        TerminalEquipmentPanel panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         Rect2i screen = new Rect2i(200, 50, 180, 220);
         panel.setPosition(new Point(-80, 20));
         panel.onMouseDown(new Point(-78, 22), 0);
@@ -636,7 +637,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void resizeAndHideDiscardFrozenExclusionBounds() {
-        TerminalEquipmentPanel panel = panel(SCROLLING_MODULE, slots(9));
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots(9));
         Rect2i screen = new Rect2i(200, 50, 180, 220);
         Rect2i viewport = new Rect2i(-200, -50, 600, 300);
         panel.layout(new Point(-80, 20), viewport, bounds -> true);
@@ -659,7 +660,7 @@ class TerminalEquipmentPanelTest {
 
     @Test
     void ordinaryClicksDoNotFreezeExclusionsAndInsideScreenNeedsNoExtraZone() {
-        TerminalEquipmentPanel panel = panel(SCROLLING_MODULE, slots(9));
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots(9));
         Rect2i screen = new Rect2i(200, 50, 180, 220);
         panel.setPosition(new Point(-80, 20));
         panel.onMouseDown(new Point(-74, 26), 0);
@@ -674,7 +675,7 @@ class TerminalEquipmentPanelTest {
         assertTrue(zones.isEmpty());
     }
 
-    private static void assertExclusion(TerminalEquipmentPanel panel, Rect2i screen,
+    private static void assertExclusion(ScrollableSlotModuleWidget panel, Rect2i screen,
             int x, int y, int width, int height) {
         List<Rect2i> zones = new ArrayList<>();
         panel.addExclusionZones(zones, screen);
@@ -686,13 +687,13 @@ class TerminalEquipmentPanelTest {
         assertEquals(height, zone.getHeight());
     }
 
-    private static TerminalEquipmentPanel animatedPanel(List<Slot> slots, BooleanSupplier enabled, AtomicLong clock) {
+    private static ScrollableSlotModuleWidget animatedPanel(List<Slot> slots, BooleanSupplier enabled, AtomicLong clock) {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(slots);
-        return new TerminalEquipmentPanel(menu, FIVE_SLOT_MODULE, null, enabled, clock::get);
+        return new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, enabled, clock::get);
     }
 
-    private static void assertPositionAndSlots(TerminalEquipmentPanel panel, List<Slot> slots, int x, int y) {
+    private static void assertPositionAndSlots(ScrollableSlotModuleWidget panel, List<Slot> slots, int x, int y) {
         assertEquals(x, panel.getBounds().getX());
         assertEquals(y, panel.getBounds().getY());
         for (int i = 0; i < slots.size(); i++) {
@@ -709,9 +710,9 @@ class TerminalEquipmentPanelTest {
         }).toList();
     }
 
-    private static TerminalEquipmentPanel panel(SlotSemantic semantic, List<Slot> slots) {
+    private static ScrollableSlotModuleWidget panel(SlotSemantic semantic, List<Slot> slots) {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         when(menu.getSlots(semantic)).thenReturn(slots);
-        return new TerminalEquipmentPanel(menu, semantic, null, () -> false, System::nanoTime);
+        return new ScrollableSlotModuleWidget(menu, semantic, null, () -> false, System::nanoTime);
     }
 }

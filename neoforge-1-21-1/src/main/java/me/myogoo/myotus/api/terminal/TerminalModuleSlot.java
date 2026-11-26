@@ -4,6 +4,7 @@ import appeng.api.implementations.menuobjects.ItemMenuHost;
 import appeng.menu.me.common.MEStorageMenu;
 import com.mojang.datafixers.util.Pair;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
+import me.myogoo.myotus.mixin.minecraft.SlotAccessor;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
@@ -118,6 +119,11 @@ public class TerminalModuleSlot extends Slot {
     @Override
     public void onQuickCraft(ItemStack oldStack, ItemStack newStack) {
         delegate.onQuickCraft(oldStack, newStack);
+    }
+
+    @Override
+    protected void onSwapCraft(int amount) {
+        ((SlotAccessor) delegate).myotus$onSwapCraft(amount);
     }
 
     @Override

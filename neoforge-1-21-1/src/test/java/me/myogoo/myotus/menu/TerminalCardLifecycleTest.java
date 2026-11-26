@@ -52,11 +52,27 @@ class TerminalCardLifecycleTest {
         verify(fixture.card()).onTerminalClose(fixture.menu(), fixture.stack());
     }
 
+    @Test
+    void removalImmediatelyBeforeCloseIsDispatchedExactlyOnce() throws Exception {
+        Fixture fixture = fixture(true);
+        invoke(MEStorageMenu.class, fixture.menu(), "myotus$dispatchUpgradeOpen");
+        when(fixture.slot().getItem()).thenReturn(ItemStack.EMPTY);
+        fixture.closeMenu();
+        fixture.closeMenu();
+        verify(fixture.card(), times(1)).onTerminalClose(fixture.menu(), fixture.stack());
+    }
+
     private static Fixture fixture(boolean available) throws Exception {
         MEStorageMenu menu = mock(MEStorageMenu.class, CALLS_REAL_METHODS);
         var previous = MEStorageMenu.class.getDeclaredField("myotus$prevUpgradeItems");
         previous.setAccessible(true);
         previous.set(menu, new IdentityHashMap<Slot, ItemStack>());
+        var started = MEStorageMenu.class.getDeclaredField("myotus$upgradeLifecycleStarted");
+        started.setAccessible(true);
+        started.setBoolean(menu, true);
+        var state = MEStorageMenu.class.getDeclaredField("myotus$moduleSlots");
+        state.setAccessible(true);
+        state.set(menu, new TerminalModuleSlots.State());
         Item item = mock(Item.class, withSettings().extraInterfaces(ITerminalCard.class));
         ITerminalCard card = (ITerminalCard) item;
         when(card.isAvailable()).thenReturn(available);

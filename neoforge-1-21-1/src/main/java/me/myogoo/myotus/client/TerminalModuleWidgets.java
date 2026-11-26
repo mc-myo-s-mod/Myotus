@@ -7,6 +7,9 @@ import appeng.client.gui.ICompositeWidget;
 import appeng.client.gui.style.WidgetStyle;
 import me.myogoo.myotus.api.ITerminalCard;
 import me.myogoo.myotus.api.client.AbstractTerminalModuleWidget;
+import me.myogoo.myotus.api.client.AbstractSlotTerminalModuleWidget;
+import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -28,7 +31,8 @@ public final class TerminalModuleWidgets {
     private AbstractTerminalModuleWidget capturedPanel;
     private Item lastClickedModuleCard;
 
-    private record Registration(String id, BiFunction<AEBaseScreen<?>, ItemStack, ICompositeWidget> factory) {}
+    private record Registration(String id,
+            BiFunction<AEBaseScreen<?>, ItemStack, ? extends ICompositeWidget> factory) {}
 
     private record ActiveWidget(String id, WidgetStyle style, ICompositeWidget widget) {}
 
@@ -60,14 +64,14 @@ public final class TerminalModuleWidgets {
     }
 
     /** Native-slot panels only. Rendering and input should use {@link #getModuleWidgets()}. */
-    public List<TerminalEquipmentPanel> getEquipmentPanels() {
-        return panels.stream().filter(TerminalEquipmentPanel.class::isInstance)
-                .map(TerminalEquipmentPanel.class::cast).toList();
+    public List<ScrollableSlotModuleWidget> getEquipmentPanels() {
+        return panels.stream().filter(ScrollableSlotModuleWidget.class::isInstance)
+                .map(ScrollableSlotModuleWidget.class::cast).toList();
     }
 
     /** Returns a slot panel only when it is the topmost module at the given point. */
-    public TerminalEquipmentPanel getPanelAt(Point mouse) {
-        return getModuleAt(mouse) instanceof TerminalEquipmentPanel panel ? panel : null;
+    public ScrollableSlotModuleWidget getPanelAt(Point mouse) {
+        return getModuleAt(mouse) instanceof ScrollableSlotModuleWidget panel ? panel : null;
     }
 
     public AbstractTerminalModuleWidget getModuleAt(Point mouse) {
@@ -81,7 +85,8 @@ public final class TerminalModuleWidgets {
     }
 
     public boolean ownsSlot(Slot slot) {
-        return panels.stream().anyMatch(panel -> panel.ownsSlot(slot));
+        return panels.stream().filter(AbstractSlotTerminalModuleWidget.class::isInstance)
+                .map(AbstractSlotTerminalModuleWidget.class::cast).anyMatch(panel -> panel.ownsSlot(slot));
     }
 
     public boolean isSlotAccessible(Slot slot, Point mouse) {
@@ -146,7 +151,8 @@ public final class TerminalModuleWidgets {
         }
     }
 
-    public static void register(Item card, BiFunction<AEBaseScreen<?>, ItemStack, ICompositeWidget> factory) {
+    public static void register(Item card,
+            BiFunction<AEBaseScreen<?>, ItemStack, ? extends ICompositeWidget> factory) {
         Objects.requireNonNull(card, "card");
         Objects.requireNonNull(factory, "factory");
         if (!(card instanceof ITerminalCard)) {
@@ -196,6 +202,10 @@ public final class TerminalModuleWidgets {
             Registration registration = FACTORIES.get(entry.getKey());
             ICompositeWidget widget = Objects.requireNonNull(
                     registration.factory().apply(screen, entry.getValue().copy()), "module widget");
+            if (widget instanceof AbstractTerminalModuleWidget module) {
+                var cardId = BuiltInRegistries.ITEM.getKey(entry.getKey());
+                if (cardId != null) module.bindDefaultPositionStore(TerminalModulePositions.storeFor(cardId));
+            }
             var bounds = Objects.requireNonNull(widget.getBounds(), "module bounds");
             WidgetStyle style = new WidgetStyle();
             style.setLeft(bounds.getX());

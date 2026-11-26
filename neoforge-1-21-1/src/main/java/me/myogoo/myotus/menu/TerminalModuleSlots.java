@@ -20,6 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
 
 /** Common registration and permanent native slot groups for terminal module cards. */
 public final class TerminalModuleSlots {
@@ -31,6 +33,8 @@ public final class TerminalModuleSlots {
     public static final class State {
         private boolean initialized;
         private boolean initializing;
+        private boolean closed;
+        private final IdentityHashMap<Item, Object> moduleStates = new IdentityHashMap<>();
         private final Map<Item, List<Slot>> slots = new IdentityHashMap<>();
         private final Map<Slot, ITerminalModuleProvider> providers = new IdentityHashMap<>();
     }
@@ -69,6 +73,45 @@ public final class TerminalModuleSlots {
 
     private static State state(MEStorageMenu menu) {
         return ((TerminalModuleMenu) menu).myotus$getModuleSlots();
+    }
+
+    private static void requireModuleCard(Item card) {
+        Objects.requireNonNull(card, "moduleCard");
+        if (!(card instanceof ITerminalModuleCard)) {
+            throw new IllegalArgumentException("State requires an ITerminalModuleCard item");
+        }
+    }
+
+    public static <T> T getOrCreateState(MEStorageMenu menu, Item moduleCard, Function<MEStorageMenu, T> factory) {
+        requireModuleCard(moduleCard);
+        Objects.requireNonNull(factory, "factory");
+        State state = state(menu);
+        if (state.closed) throw new IllegalStateException("Menu is closed");
+        @SuppressWarnings("unchecked")
+        T result = (T) state.moduleStates.computeIfAbsent(moduleCard,
+                ignored -> Objects.requireNonNull(factory.apply(menu), "module state"));
+        return result;
+    }
+
+    public static <T> Optional<T> getState(MEStorageMenu menu, Item moduleCard, Class<T> type) {
+        requireModuleCard(moduleCard);
+        return Optional.ofNullable(Objects.requireNonNull(type, "type").cast(state(menu).moduleStates.get(moduleCard)));
+    }
+
+    public static boolean canTakeItemForPickAll(MEStorageMenu menu, Slot slot, ItemStack carried) {
+        ITerminalModuleProvider provider = state(menu).providers.get(slot);
+        return provider == null || provider.canTakeItemForPickAll(menu, nativeSlot(slot), carried);
+    }
+
+    public static void onMenuClose(MEStorageMenu menu) {
+        State state = state(menu);
+        if (state.closed) return;
+        state.closed = true;
+        try {
+            registrations().forEach(entry -> entry.provider().onMenuClose(menu));
+        } finally {
+            state.moduleStates.clear();
+        }
     }
 
     /** Runs after the concrete constructor, before contents synchronization, on both sides. */

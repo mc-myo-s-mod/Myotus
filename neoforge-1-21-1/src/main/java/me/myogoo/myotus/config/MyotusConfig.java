@@ -2,6 +2,7 @@ package me.myogoo.myotus.config;
 
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.api.client.TerminalWidthMode;
+import me.myogoo.myotus.client.TerminalModulePositions;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
@@ -121,6 +122,7 @@ public final class MyotusConfig {
             for (var position : additionalPanelPositions) {
                 position.save();
             }
+            TerminalModulePositions.resetAll();
         }
     }
 }

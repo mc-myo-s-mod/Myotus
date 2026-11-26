@@ -10,12 +10,17 @@ import java.util.function.Predicate;
 
 import appeng.client.Point;
 import appeng.client.gui.ICompositeWidget;
+import appeng.client.gui.style.Blitter;
+import appeng.client.gui.style.TextureTransform;
 import me.myogoo.myotus.config.MyotusConfig;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.ApiStatus;
 
 /**
  * Client-only base for movable terminal modules, with no menu or slots required.
@@ -37,8 +42,11 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private static final long MOVE_DURATION_NANOS = 160_000_000L;
     private static final int ANIMATED_MOVE_DISTANCE = 36;
     private static final int SNAP_DISTANCE = 6;
+    private static final Blitter PANEL_FRAME = Blitter.texture("guis/extra_panels.png", 128, 128);
 
     private final ModConfigSpec.ConfigValue<List<Integer>> savedPosition;
+    private final TerminalModulePositionStore explicitPositionStore;
+    private @Nullable TerminalModulePositionStore defaultPositionStore;
     private final BooleanSupplier animateMovement;
     private final BooleanSupplier snapMovement;
     private final LongSupplier nanoTime;
@@ -61,15 +69,28 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private boolean visible = true;
 
     protected AbstractTerminalModuleWidget(int width, int height) {
-        this(width, height, null);
+        this(width, height, (@Nullable TerminalModulePositionStore) null);
     }
 
+    protected AbstractTerminalModuleWidget(int width, int height,
+            @Nullable TerminalModulePositionStore savedPosition) {
+        this(width, height, savedPosition, MyotusConfig.CLIENT.animatePanelMovement::get, System::nanoTime,
+                MyotusConfig.CLIENT.snapPanelMovement::get);
+    }
+
+    protected AbstractTerminalModuleWidget(int width, int height, BooleanSupplier animateMovement,
+            LongSupplier nanoTime, BooleanSupplier snapMovement) {
+        this(width, height, (@Nullable TerminalModulePositionStore) null, animateMovement, nanoTime, snapMovement);
+    }
+
+    @Deprecated
     protected AbstractTerminalModuleWidget(int width, int height,
             @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition) {
         this(width, height, savedPosition, MyotusConfig.CLIENT.animatePanelMovement::get, System::nanoTime,
                 MyotusConfig.CLIENT.snapPanelMovement::get);
     }
 
+    @Deprecated
     protected AbstractTerminalModuleWidget(int width, int height,
             @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition, BooleanSupplier animateMovement,
             LongSupplier nanoTime, BooleanSupplier snapMovement) {
@@ -77,9 +98,43 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         this.width = width;
         this.height = height;
         this.savedPosition = savedPosition;
+        this.explicitPositionStore = null;
         this.animateMovement = Objects.requireNonNull(animateMovement, "animateMovement");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
         this.snapMovement = Objects.requireNonNull(snapMovement, "snapMovement");
+    }
+
+    protected AbstractTerminalModuleWidget(int width, int height,
+            @Nullable TerminalModulePositionStore savedPosition, BooleanSupplier animateMovement,
+            LongSupplier nanoTime, BooleanSupplier snapMovement) {
+        checkSize(width, height);
+        this.width = width;
+        this.height = height;
+        this.savedPosition = null;
+        this.explicitPositionStore = savedPosition;
+        this.animateMovement = Objects.requireNonNull(animateMovement, "animateMovement");
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
+        this.snapMovement = Objects.requireNonNull(snapMovement, "snapMovement");
+    }
+
+    @ApiStatus.Internal
+    public final void bindDefaultPositionStore(TerminalModulePositionStore store) {
+        if (explicitPositionStore == null && savedPosition == null) defaultPositionStore = Objects.requireNonNull(store);
+    }
+
+    private @Nullable TerminalModulePositionStore positionStore() {
+        if (explicitPositionStore != null) return explicitPositionStore;
+        if (savedPosition != null) return new TerminalModulePositionStore() {
+            public java.util.Optional<Point> get() {
+                List<Integer> value = savedPosition.get();
+                return value.size() < 2 ? java.util.Optional.empty() : java.util.Optional.of(new Point(value.get(0), value.get(1)));
+            }
+            public void set(@Nullable Point position) {
+                savedPosition.set(position == null ? List.of() : List.of(position.getX(), position.getY()));
+                savedPosition.save();
+            }
+        };
+        return defaultPositionStore;
     }
 
     private static void checkSize(int width, int height) {
@@ -145,10 +200,8 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         }
         this.movementBounds = movementBounds;
         this.canPlace = canPlace;
-        if (savedPosition != null && dragOffset == null) {
-            List<Integer> preferred = savedPosition.get();
-            draggedPosition = preferred.isEmpty() ? null : new Point(preferred.get(0), preferred.get(1));
-        }
+        TerminalModulePositionStore store = positionStore();
+        if (store != null && dragOffset == null) draggedPosition = store.get().orElse(null);
         Point position = clamp(draggedPosition != null ? draggedPosition : defaultPosition);
         if (!canPlace(position)) {
             position = java.util.stream.Stream.of(defaultPosition, new Point(x, y),
@@ -317,6 +370,47 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     protected void drawPanelBackground(GuiGraphics graphics) {
     }
 
+    /** Draws the shared 9-slice panel background and top drag handle bar for module bounds >= 10x10. */
+    public static void drawPanelFrame(GuiGraphics graphics, Rect2i bounds) {
+        drawPanelFrame(graphics, bounds, null);
+    }
+
+    /** Draws the shared 9-slice panel background, top drag handle bar, and an optional clipped title. */
+    public static void drawPanelFrame(GuiGraphics graphics, Rect2i bounds, @Nullable Component title) {
+        Objects.requireNonNull(graphics, "graphics");
+        Objects.requireNonNull(bounds, "bounds");
+        int left = bounds.getX(), top = bounds.getY();
+        int width = bounds.getWidth(), height = bounds.getHeight();
+        if (width < 10 || height < 10) {
+            throw new IllegalArgumentException("Panel frame requires at least 10x10 bounds");
+        }
+        PANEL_FRAME.src(2, 2, 1, 1).dest(left + 5, top + 5, width - 10, height - 10).blit(graphics);
+        PANEL_FRAME.src(1, 0, 16, 5).dest(left + 5, top, width - 10, 5).blit(graphics);
+        PANEL_FRAME.src(1, 22, 16, 5).dest(left + 5, top + height - 5, width - 10, 5).blit(graphics);
+        PANEL_FRAME.src(17, 5, 5, 18).dest(left + width - 5, top + 5, 5, height - 10).blit(graphics);
+        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top + 5, 5, height - 10).blit(graphics);
+        PANEL_FRAME.src(17, 0, 5, 5).dest(left + width - 5, top).blit(graphics);
+        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top).blit(graphics);
+        PANEL_FRAME.src(17, 22, 5, 5).dest(left + width - 5, top + height - 5).blit(graphics);
+        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top + height - 5).blit(graphics);
+        if (width > 18) {
+            graphics.fill(left + 9, top + 2, left + width - 9, top + 3, 0xff777787);
+            graphics.fill(left + 9, top + 3, left + width - 9, top + 4, 0xffeeeeff);
+        }
+        if (title != null && width > 12) {
+            var font = Minecraft.getInstance().font;
+            graphics.drawString(font, font.substrByWidth(title, width - 12).getString(),
+                    left + 6, top + 7, 0xff404040, false);
+        }
+    }
+
+    /** Draws the standard 18x18 AE2 slot frame centered behind {@code slot}. */
+    public static void drawSlotBackground(GuiGraphics graphics, Slot slot) {
+        Objects.requireNonNull(graphics, "graphics");
+        Objects.requireNonNull(slot, "slot");
+        PANEL_FRAME.src(0, 5, 18, 18).dest(slot.x - 1, slot.y - 1).blit(graphics);
+    }
+
     /**
      * Draw this module in its assigned layer. The pose is translated to the dialog origin and this module's
      * Z layer, not to its x/y. Content must stay within its bounds and Z offsets [0, layerHeight).
@@ -380,14 +474,11 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     @Override
     public final boolean onMouseUp(Point mouse, int button) {
         boolean wasDragging = button == 0 && dragOffset != null;
-        if (wasDragging && movedDuringDrag && savedPosition != null
+        TerminalModulePositionStore store = positionStore();
+        if (wasDragging && movedDuringDrag && store != null
                 && (draggedPosition.getX() != dragStartPosition.getX()
                 || draggedPosition.getY() != dragStartPosition.getY())) {
-            List<Integer> position = List.of(draggedPosition.getX(), draggedPosition.getY());
-            if (!position.equals(savedPosition.get())) {
-                savedPosition.set(position);
-                savedPosition.save();
-            }
+            store.set(draggedPosition);
         }
         if (button == 0) {
             dragOffset = null;
@@ -435,3 +526,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         return visible && !isMoving() && mouse.isIn(getBounds()) && onContentMouseWheel(mouse, delta);
     }
 }
+
+
+
+

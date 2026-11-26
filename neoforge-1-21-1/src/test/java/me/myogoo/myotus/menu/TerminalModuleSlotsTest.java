@@ -3,6 +3,7 @@ package me.myogoo.myotus.menu;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
+import me.myogoo.myotus.api.MyotusAPI;
 import me.myogoo.myotus.api.terminal.ITerminalModuleProvider;
 import me.myogoo.myotus.api.ITerminalModuleCard;
 import me.myogoo.myotus.api.terminal.TerminalModuleSlot;
@@ -12,7 +13,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import java.util.ArrayList;
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -66,6 +70,59 @@ class TerminalModuleSlotsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> TerminalModuleSlots.register(mock(Item.class,
                         withSettings().extraInterfaces(ITerminalModuleCard.class)), semantic, factory));
+    }
+
+    @Test
+    void defaultPickAllRejectsResultSlotsAndCustomProviderCanOverride() {
+        ITerminalModuleProvider provider = menu -> List.of();
+        Slot result = new Slot(new ResultContainer(), 0, 0, 0);
+        Slot ordinary = mock(Slot.class);
+        assertFalse(provider.canTakeItemForPickAll(null, result, ItemStack.EMPTY));
+        assertTrue(provider.canTakeItemForPickAll(null, ordinary, ItemStack.EMPTY));
+        ITerminalModuleProvider custom = new ITerminalModuleProvider() {
+            public List<? extends Slot> createSlots(MEStorageMenu menu) { return List.of(); }
+            public boolean canTakeItemForPickAll(MEStorageMenu menu, Slot slot, ItemStack carried) { return true; }
+        };
+        assertTrue(custom.canTakeItemForPickAll(null, result, ItemStack.EMPTY));
+    }
+
+    @Test
+    void stateIsPerMenuAndCardAndClearedOnClose() throws Exception {
+        Fixture first = fixture();
+        Fixture second = fixture();
+        Object value = new Object();
+        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> value));
+        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> new Object()));
+        assertSame(value, MyotusAPI.terminalModules().getOrCreateState(first.menu(), card, menu -> new Object()));
+        assertEquals(Optional.of(value), MyotusAPI.terminalModules().getState(first.menu(), card, Object.class));
+        assertEquals(Optional.of(value), TerminalModuleSlots.getState(first.menu(), card, Object.class));
+        assertEquals(Optional.empty(), TerminalModuleSlots.getState(second.menu(), card, Object.class));
+        assertThrows(IllegalArgumentException.class,
+                () -> TerminalModuleSlots.getState(first.menu(), mock(Item.class), Object.class));
+        TerminalModuleSlots.onMenuClose(first.menu());
+        assertEquals(Optional.empty(), TerminalModuleSlots.getState(first.menu(), card, Object.class));
+        assertThrows(IllegalStateException.class,
+                () -> TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> new Object()));
+    }
+
+    @Test
+    void providerCloseRunsOnceWhileStateIsStillAvailable() throws Exception {
+        Fixture fixture = fixture();
+        Object value = new Object();
+        TerminalModuleSlots.getOrCreateState(fixture.menu(), card, menu -> value);
+        ITerminalModuleProvider provider = mock(ITerminalModuleProvider.class);
+        doAnswer(call -> {
+            assertEquals(Optional.of(value), TerminalModuleSlots.getState(fixture.menu(), card, Object.class));
+            return null;
+        }).when(provider).onMenuClose(fixture.menu());
+        var registration = Class.forName(TerminalModuleSlots.class.getName() + "$Registration")
+                .getDeclaredConstructor(Item.class, SlotSemantic.class, ITerminalModuleProvider.class);
+        registration.setAccessible(true);
+        frozenRegistrations.set(null, List.of(registration.newInstance(card, MODULE, provider)));
+        TerminalModuleSlots.onMenuClose(fixture.menu());
+        TerminalModuleSlots.onMenuClose(fixture.menu());
+        verify(provider, times(1)).onMenuClose(fixture.menu());
+        assertEquals(Optional.empty(), TerminalModuleSlots.getState(fixture.menu(), card, Object.class));
     }
 
     @Test

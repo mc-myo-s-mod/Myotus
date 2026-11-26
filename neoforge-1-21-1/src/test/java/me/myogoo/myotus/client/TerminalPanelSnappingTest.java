@@ -1,5 +1,7 @@
 package me.myogoo.myotus.client;
 
+import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
+import me.myogoo.myotus.api.client.TerminalModulePositionStore;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -32,7 +34,7 @@ class TerminalPanelSnappingTest {
 
     @Test
     void exactAlignmentDoesNotJumpBetweenUnequalPanelEdges() {
-        TerminalEquipmentPanel panel = panel(5, () -> true);
+        ScrollableSlotModuleWidget panel = panel(5, () -> true);
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 33, 100)));
         panel.onMouseDown(new Point(2, 2), 0);
         for (int x : new int[] {101, 100, 99, 100, 101}) {
@@ -47,7 +49,7 @@ class TerminalPanelSnappingTest {
                 {66, 120, 72, 120}, {166, 120, 160, 120},
                 {110, -6, 110, 0}, {110, 246, 110, 240}
         }) {
-            TerminalEquipmentPanel panel = panel(5, () -> true);
+            ScrollableSlotModuleWidget panel = panel(5, () -> true);
             panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
             panel.onMouseDown(new Point(2, 2), 0);
             panel.onMouseDrag(new Point(position[0] + 2, position[1] + 2), 0);
@@ -61,7 +63,7 @@ class TerminalPanelSnappingTest {
                 {70, 104, 72, 100}, {70, 144, 72, 140},
                 {104, -3, 100, 0}, {114, -3, 112, 0}
         }) {
-            TerminalEquipmentPanel panel = panel(5, () -> true);
+            ScrollableSlotModuleWidget panel = panel(5, () -> true);
             panel.setSnapTargets(List.of(new Rect2i(100, 100, 40, 140)));
             panel.onMouseDown(new Point(2, 2), 0);
             panel.onMouseDrag(new Point(position[0] + 2, position[1] + 2), 0);
@@ -73,7 +75,7 @@ class TerminalPanelSnappingTest {
     void ignoresTargetsBeyondThresholdOrFarAwayOnOtherAxis() {
         for (Point raw : List.of(new Point(65, 120), new Point(167, 120), new Point(66, 400),
                 new Point(400, -6))) {
-            TerminalEquipmentPanel panel = panel(5, () -> true);
+            ScrollableSlotModuleWidget panel = panel(5, () -> true);
             panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
             panel.onMouseDown(new Point(2, 2), 0);
             panel.onMouseDrag(new Point(raw.getX() + 2, raw.getY() + 2), 0);
@@ -83,14 +85,14 @@ class TerminalPanelSnappingTest {
 
     @Test
     void accountsForCuriosScrollbarAndEmptyPanelHeight() {
-        TerminalEquipmentPanel curios = panel(9, () -> true);
+        ScrollableSlotModuleWidget curios = panel(9, () -> true);
         curios.setSnapTargets(List.of(new Rect2i(100, 100, 28, 100)));
         curios.onMouseDown(new Point(2, 2), 0);
         curios.onMouseDrag(new Point(65, 106), 0);
         assertPosition(curios, 67, 100);
         assertEquals(33, curios.getBounds().getWidth());
 
-        TerminalEquipmentPanel empty = panel(0, () -> true);
+        ScrollableSlotModuleWidget empty = panel(0, () -> true);
         empty.setSnapTargets(List.of(new Rect2i(100, 100, 28, 100)));
         empty.onMouseDown(new Point(2, 2), 0);
         empty.onMouseDrag(new Point(106, 70), 0);
@@ -99,7 +101,7 @@ class TerminalPanelSnappingTest {
 
     @Test
     void blockedCornerStillAllowsValidSingleAxisSnapWithoutClampingIt() {
-        TerminalEquipmentPanel panel = panel(5, () -> true);
+        ScrollableSlotModuleWidget panel = panel(5, () -> true);
         panel.layout(new Point(0, 120), new Rect2i(-300, 104, 1000, 500), bounds -> true);
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
         panel.onMouseDown(new Point(2, 122), 0);
@@ -109,7 +111,7 @@ class TerminalPanelSnappingTest {
 
     @Test
     void nativeObstacleBlocksTerminalSnapButItsOuterEdgeCanBeSnappedTo() {
-        TerminalEquipmentPanel panel = panel(5, () -> true);
+        ScrollableSlotModuleWidget panel = panel(5, () -> true);
         Rect2i toolbar = new Rect2i(70, 100, 30, 140);
         panel.layout(Point.ZERO, new Rect2i(-300, -300, 1000, 1000), bounds ->
                 !(bounds.getX() < 100 && bounds.getX() + bounds.getWidth() > 70
@@ -124,7 +126,7 @@ class TerminalPanelSnappingTest {
 
     @Test
     void snappingNeverStacksModulesButManualOverlapStillWorks() {
-        TerminalEquipmentPanel panel = panel(5, () -> true);
+        ScrollableSlotModuleWidget panel = panel(5, () -> true);
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 28, 100)));
         panel.onMouseDown(new Point(2, 2), 0);
         panel.onMouseDrag(new Point(104, 104), 0);
@@ -134,7 +136,7 @@ class TerminalPanelSnappingTest {
     @Test
     void toggleAffectsNextDragOnlyAndClearedTargetsStopSnapping() {
         AtomicBoolean enabled = new AtomicBoolean(true);
-        TerminalEquipmentPanel panel = panel(5, enabled::get);
+        ScrollableSlotModuleWidget panel = panel(5, enabled::get);
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
         panel.onMouseDown(new Point(2, 2), 0);
         panel.onMouseDrag(new Point(68, 122), 0);
@@ -166,7 +168,7 @@ class TerminalPanelSnappingTest {
             return null;
         }).when(setting).set(anyList());
         MEStorageMenu menu = menu(5);
-        TerminalEquipmentPanel panel = new TerminalEquipmentPanel(menu, MODULE, setting,
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, MODULE, setting,
                 () -> true, clock::get, () -> true);
         panel.setPosition(new Point(-100, 20));
         panel.setSnapTargets(List.of(new Rect2i(100, 20, 60, 140)));
@@ -193,14 +195,14 @@ class TerminalPanelSnappingTest {
         panel.addExclusionZones(zones, screen);
         assertEquals(272, zones.getFirst().getX());
 
-        TerminalEquipmentPanel reopened = new TerminalEquipmentPanel(menu, MODULE,
+        ScrollableSlotModuleWidget reopened = new ScrollableSlotModuleWidget(menu, MODULE,
                 setting, () -> false, clock::get, () -> true);
         reopened.layout(Point.ZERO, new Rect2i(-300, -300, 1000, 1000), bounds -> true);
         assertPosition(reopened, 72, 20);
     }
 
-    private static TerminalEquipmentPanel panel(int slotCount, BooleanSupplier snapping) {
-        return new TerminalEquipmentPanel(menu(slotCount), MODULE, null,
+    private static ScrollableSlotModuleWidget panel(int slotCount, BooleanSupplier snapping) {
+        return new ScrollableSlotModuleWidget(menu(slotCount), MODULE, (TerminalModulePositionStore) null,
                 () -> false, System::nanoTime, snapping);
     }
 
@@ -215,7 +217,7 @@ class TerminalPanelSnappingTest {
         return menu;
     }
 
-    private static void assertPosition(TerminalEquipmentPanel panel, int x, int y) {
+    private static void assertPosition(ScrollableSlotModuleWidget panel, int x, int y) {
         assertEquals(x, panel.getBounds().getX());
         assertEquals(y, panel.getBounds().getY());
     }
