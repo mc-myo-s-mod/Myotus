@@ -76,6 +76,22 @@ class AbstractTerminalModuleWidgetTest {
     }
 
     @Test
+    void unplaceableResizeCancelsDragWithoutSaving() {
+        var savedPosition = mockConfigValue(List.of(10, 20));
+        var widget = new Probe(40, 30, savedPosition, true, new AtomicLong());
+        widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds -> true);
+        assertTrue(widget.onMouseDown(new Point(12, 22), 0));
+        assertTrue(widget.onMouseDrag(new Point(102, 22), 0));
+
+        widget.layout(Point.ZERO, new Rect2i(0, 0, 10, 10), bounds -> false);
+        assertFalse(widget.isDragging());
+        assertFalse(widget.isVisible());
+        widget.onMouseUp(Point.ZERO, 0);
+        verify(savedPosition, never()).set(org.mockito.ArgumentMatchers.anyList());
+        verify(savedPosition, never()).save();
+    }
+
+    @Test
     void exclusionBoundsStayAtDragStartThroughMovementAnimation() {
         var clock = new AtomicLong();
         var widget = new Probe(40, 30, null, true, clock);
