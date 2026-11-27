@@ -5,25 +5,16 @@ import java.util.concurrent.atomic.AtomicInteger;
 import appeng.util.inv.AppEngInternalInventory;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class TerminalModuleContainerTest {
-    @BeforeAll
-    static void bindComponents() {
-        BuiltInRegistries.ITEM.listElements().forEach(holder -> {
-            if (!holder.areComponentsBound()) holder.bindComponents(DataComponents.COMMON_ITEM_COMPONENTS);
-        });
-    }
-
     @Test
     void persistsEditsAndReloads() {
         try (var visible = mockStatic(TerminalUpgradeHelper.class, CALLS_REAL_METHODS)) {
@@ -57,6 +48,9 @@ class TerminalModuleContainerTest {
             inventory.setItemDirect(0, ItemStack.EMPTY);
             manager.syncWithInventory();
             assertFalse(live.isCardBound());
+            assertFalse(live.canPlaceItem(0, new ItemStack(Items.DIAMOND)));
+            assertTrue(live.isEmpty());
+            live.setItem(0, new ItemStack(Items.DIAMOND));
             assertTrue(live.isEmpty());
             assertTrue(TerminalModuleContainerCodec.hasStoredItems(first));
             ItemStack second = new ItemStack(card);
@@ -71,6 +65,10 @@ class TerminalModuleContainerTest {
             inventory.setItemDirect(0, third);
             manager.syncWithInventory();
             assertTrue(live.getItem(1).is(Items.STICK));
+            contents.set(1, new ItemStack(Items.DIAMOND));
+            third.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents));
+            manager.syncWithInventory();
+            assertTrue(live.getItem(1).is(Items.DIAMOND));
         }
     }
 
