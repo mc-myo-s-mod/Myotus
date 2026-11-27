@@ -12,10 +12,13 @@ import appeng.util.inv.AppEngInternalInventory;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.config.MyotusConfig;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+import org.jetbrains.annotations.Nullable;
 
 /** Internal host state shared by all menus viewing the same upgrade inventory. */
 public final class TerminalModuleContainerManager {
@@ -61,6 +64,7 @@ public final class TerminalModuleContainerManager {
         private final List<Runnable> listeners = new ArrayList<>();
         private int boundSlot = -1;
         private ItemStack boundStack = ItemStack.EMPTY;
+        private @Nullable ItemContainerContents storedSnapshot;
         private long revision;
         private boolean syncing;
 
@@ -78,9 +82,11 @@ public final class TerminalModuleContainerManager {
                 }
             }
             ItemStack stack = found < 0 ? ItemStack.EMPTY : inventory.getStackInSlot(found);
-            if (found != boundSlot || stack != boundStack) {
+            ItemContainerContents stored = stack.isEmpty() ? null : stack.get(DataComponents.CONTAINER);
+            if (found != boundSlot || stack != boundStack || !Objects.equals(stored, storedSnapshot)) {
                 boundSlot = found;
                 boundStack = stack;
+                storedSnapshot = stored;
                 TerminalModuleContainerCodec.read(stack, items);
                 changed();
             }
@@ -114,7 +120,7 @@ public final class TerminalModuleContainerManager {
         @Override public void clearContent() { items.replaceAll(ignored -> ItemStack.EMPTY); setChanged(); }
         @Override public boolean stillValid(Player player) { return true; }
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
-            return !TerminalModuleContainerCodec.hasStoredItems(stack);
+            return (isClientSide.getAsBoolean() || isCardBound()) && !TerminalModuleContainerCodec.hasStoredItems(stack);
         }
         @Override public void setChanged() {
             if (syncing) return;
@@ -128,9 +134,10 @@ public final class TerminalModuleContainerManager {
                 syncing = true;
                 try {
                     TerminalModuleContainerCodec.write(boundStack, items);
+                    storedSnapshot = boundStack.get(DataComponents.CONTAINER);
                     saveHost.run();
                 } finally { syncing = false; }
-            }
+            } else items.clear();
             changed();
         }
     }
