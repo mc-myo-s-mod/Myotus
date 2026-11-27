@@ -142,7 +142,7 @@ public final class TerminalModuleContainerManager {
             return result;
         }
         @Override public void setItem(int slot, ItemStack stack) { items.set(slot, stack); setChanged(); }
-        @Override public void clearContent() { items.clear(); setChanged(); }
+        @Override public void clearContent() { items.replaceAll(ignored -> ItemStack.EMPTY); setChanged(); }
         @Override public boolean stillValid(Player player) { return true; }
         @Override public boolean canPlaceItem(int slot, ItemStack stack) {
             return (isClientSide.getAsBoolean() || isCardBound()) && !TerminalModuleContainerCodec.hasStoredItems(stack);
@@ -157,7 +157,7 @@ public final class TerminalModuleContainerManager {
                     return;
                 }
                 if (boundSlot == -1) {
-                    items.clear();
+                    items.replaceAll(ignored -> ItemStack.EMPTY);
                 } else {
                     syncing = true;
                     try {

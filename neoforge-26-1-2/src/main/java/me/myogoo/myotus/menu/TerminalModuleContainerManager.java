@@ -137,7 +137,7 @@ public final class TerminalModuleContainerManager {
                     storedSnapshot = boundStack.get(DataComponents.CONTAINER);
                     saveHost.run();
                 } finally { syncing = false; }
-            } else items.clear();
+            } else items.replaceAll(ignored -> ItemStack.EMPTY);
             changed();
         }
     }
