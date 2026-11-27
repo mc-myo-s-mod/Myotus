@@ -219,7 +219,29 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
                 y = current.getY();
             }
             Point current = new Point(x, y);
-            dropPreviewPosition = canPlace(current) ? null : resolveDropPosition(current);
+            if (canPlace(current)) {
+                dropPreviewPosition = null;
+                lastValidDragPosition = current;
+            } else {
+                Point candidateDrop = resolveDropPosition(current);
+                if (!canPlace(candidateDrop)) candidateDrop = fallbackPosition(defaultPosition, movementBounds);
+                if (candidateDrop == null) {
+                    dragOffset = null;
+                    dropPreviewPosition = null;
+                    animationTarget = null;
+                    dragExclusionBounds = null;
+                    snappedEdgeX = snappedEdgeY = 0;
+                    movedDuringDrag = false;
+                    visible = false;
+                    updateBeforeRender();
+                    return;
+                }
+                dropPreviewPosition = candidateDrop;
+                if (lastValidDragPosition == null || !canPlace(clamp(lastValidDragPosition))) {
+                    lastValidDragPosition = candidateDrop;
+                }
+            }
+            visible = true;
             updateBeforeRender();
             return;
         }
@@ -233,13 +255,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         if (store != null && dragOffset == null) draggedPosition = store.get().orElse(null);
         Point position = clamp(draggedPosition != null ? draggedPosition : defaultPosition);
         if (!canPlace(position)) {
-            position = java.util.stream.Stream.of(defaultPosition, new Point(x, y),
-                            new Point(movementBounds.getX(), movementBounds.getY()),
-                            new Point(movementBounds.getX() + movementBounds.getWidth(), movementBounds.getY()),
-                            new Point(movementBounds.getX(), movementBounds.getY() + movementBounds.getHeight()),
-                            new Point(movementBounds.getX() + movementBounds.getWidth(),
-                                    movementBounds.getY() + movementBounds.getHeight()))
-                    .map(this::clamp).filter(this::canPlace).findFirst().orElse(null);
+            position = fallbackPosition(defaultPosition, movementBounds);
             // Do not overlap the terminal: an impossibly small window must be enlarged to reveal the panel.
             visible = position != null;
             if (!visible) {
@@ -252,6 +268,16 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         visible = true;
         settlePosition(position);
         updateBeforeRender();
+    }
+
+    private Point fallbackPosition(Point defaultPosition, Rect2i movementBounds) {
+        return java.util.stream.Stream.of(defaultPosition, new Point(x, y),
+                        new Point(movementBounds.getX(), movementBounds.getY()),
+                        new Point(movementBounds.getX() + movementBounds.getWidth(), movementBounds.getY()),
+                        new Point(movementBounds.getX(), movementBounds.getY() + movementBounds.getHeight()),
+                        new Point(movementBounds.getX() + movementBounds.getWidth(),
+                                movementBounds.getY() + movementBounds.getHeight()))
+                .map(this::clamp).filter(this::canPlace).findFirst().orElse(null);
     }
 
     private boolean canPlace(Point position) {
@@ -594,6 +620,12 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
             dragOffset = null;
             dropPreviewPosition = null;
             snappedEdgeX = snappedEdgeY = 0;
+            if (finalTarget == null) {
+                movedDuringDrag = false;
+                dragExclusionBounds = null;
+                updateBeforeRender();
+                return true;
+            }
             boolean changed = finalTarget.getX() != dragStartPosition.getX()
                     || finalTarget.getY() != dragStartPosition.getY();
             if (movedDuringDrag || changed) draggedPosition = finalTarget;

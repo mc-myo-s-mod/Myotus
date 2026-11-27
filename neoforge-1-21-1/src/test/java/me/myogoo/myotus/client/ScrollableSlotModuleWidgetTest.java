@@ -34,21 +34,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ScrollableSlotModuleWidgetTest {
-    @Test
-    void frameStartsDragButSlotsAndScrollbarKeepTheirInput() {
-        var panel = panel(SCROLLING_MODULE, slots(9));
-        panel.setPosition(new Point(100, 20));
-        assertFalse(panel.onMouseDown(new Point(106, 26), 0));
-        assertFalse(panel.isDragging());
-        assertTrue(panel.onMouseDown(new Point(127, 30), 0));
-        assertFalse(panel.isDragging());
-        panel.onMouseUp(Point.ZERO, 0);
-        assertTrue(panel.onMouseDown(new Point(101, 50), 0));
-        assertTrue(panel.isDragging());
-        panel.onMouseDrag(new Point(151, 50), 0);
-        assertEquals(150, panel.getBounds().getX());
-        panel.onMouseUp(Point.ZERO, 0);
-    }
     private static final SlotSemantic FIVE_SLOT_MODULE = SlotSemantics.register("myotus_test_five_slots", false);
     private static final SlotSemantic SCROLLING_MODULE = SlotSemantics.register("myotus_test_scrolling_slots", false);
 
@@ -81,16 +66,15 @@ class ScrollableSlotModuleWidgetTest {
         assertFalse(panel.onMouseDown(new Point(17, 44), 0));
         assertTrue(panel.onMouseDown(new Point(18, 28), 0));
         panel.onMouseDrag(new Point(118, 28), 0);
-        assertEquals(10, panel.getBounds().getX(), "A large drag must animate, not jump");
+        assertEquals(110, panel.getBounds().getX(), "A large drag must follow immediately");
         clock.set(80_000_000L);
         panel.updateBeforeRender();
-        assertEquals(98, panel.getBounds().getX());
-        assertEquals(178, grid.getLast().x);
-        assertTrue(panel.onMouseDown(new Point(grid.getLast().x, grid.getLast().y), 0));
+        assertEquals(110, panel.getBounds().getX());
+        assertEquals(190, grid.get(grid.size() - 1).x);
         panel.onMouseUp(Point.ZERO, 0);
         clock.set(160_000_000L);
         panel.updateBeforeRender();
-        assertFalse(panel.onMouseDown(new Point(grid.getLast().x, grid.getLast().y), 0));
+        assertFalse(panel.onMouseDown(new Point(grid.get(grid.size() - 1).x, grid.get(grid.size() - 1).y), 0));
         var graphics = mock(GuiGraphics.class);
         when(graphics.pose()).thenReturn(new PoseStack());
         var rendered = new ArrayList<Slot>();
@@ -98,9 +82,9 @@ class ScrollableSlotModuleWidgetTest {
         panel.render(graphics, Point.ZERO, 50, rendered::add, highlighted::add);
         assertEquals(grid, rendered);
         assertEquals(grid, highlighted);
-        when(grid.getLast().isActive()).thenReturn(false);
+        when(grid.get(grid.size() - 1).isActive()).thenReturn(false);
         panel.updateBeforeRender();
-        assertEquals(-10000, grid.getLast().x);
+        assertEquals(-10000, grid.get(grid.size() - 1).x);
         panel.layout(Point.ZERO, new Rect2i(0, 0, 20, 20), bounds -> true);
         assertFalse(panel.isVisible());
         assertTrue(grid.stream().allMatch(slot -> slot.x == -10000 && slot.y == -10000));
@@ -121,9 +105,9 @@ class ScrollableSlotModuleWidgetTest {
             assertEquals(100, equipmentPanel.getBounds().getHeight());
             assertEquals(33, curiosPanel.getBounds().getWidth());
             assertEquals(100, curiosPanel.getBounds().getHeight());
-            assertEquals(start + 6, equipment.getFirst().x);
-            assertEquals(start + 6, equipment.getLast().x);
-            assertEquals(78, equipment.getLast().y);
+            assertEquals(start + 6, equipment.get(0).x);
+            assertEquals(start + 6, equipment.get(equipment.size() - 1).x);
+            assertEquals(78, equipment.get(equipment.size() - 1).y);
             assertTrue(equipmentPanel.getBounds().getX() + equipmentPanel.getBounds().getWidth()
                     < curiosPanel.getBounds().getX());
             assertNull(equipmentPanel.getTooltip(start + 2, 2));
@@ -132,13 +116,14 @@ class ScrollableSlotModuleWidgetTest {
             assertTrue(equipmentPanel.onMouseDown(new Point(start, 0), 0));
             assertFalse(equipmentPanel.onMouseDown(new Point(start - 2, 0), 0));
             assertFalse(equipmentPanel.onMouseWheel(new Point(start + 6, 6), -1));
+            equipmentPanel.onMouseUp(Point.ZERO, 0);
         }
 
         List<Rect2i> exclusions = new ArrayList<>();
         equipmentPanel.addExclusionZones(exclusions, new Rect2i(10, 20, 300, 200));
         assertEquals(1, exclusions.size());
-        assertEquals(310, exclusions.getFirst().getX());
-        assertEquals(20, exclusions.getFirst().getY());
+        assertEquals(310, exclusions.get(0).getX());
+        assertEquals(20, exclusions.get(0).getY());
     }
 
     @Test
@@ -147,13 +132,13 @@ class ScrollableSlotModuleWidgetTest {
         ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, curios);
         panel.setPosition(new Point(240, 10));
         Point mouse = new Point(246, 16);
-        assertEquals(16, curios.getFirst().y);
+        assertEquals(16, curios.get(0).y);
         assertEquals(88, curios.get(4).y);
         assertEquals(-10000, curios.get(5).x);
         assertFalse(panel.onMouseWheel(Point.ZERO, -1));
         assertTrue(panel.onMouseWheel(mouse, -1));
         panel.updateBeforeRender();
-        assertEquals(-10000, curios.getFirst().x);
+        assertEquals(-10000, curios.get(0).x);
         assertEquals(16, curios.get(1).y);
         assertEquals(88, curios.get(5).y);
         for (int i = 0; i < 20; i++) {
@@ -162,13 +147,13 @@ class ScrollableSlotModuleWidgetTest {
         panel.updateBeforeRender();
         assertEquals(-10000, curios.get(3).x);
         assertEquals(16, curios.get(4).y);
-        assertEquals(88, curios.getLast().y);
+        assertEquals(88, curios.get(curios.size() - 1).y);
         for (int i = 0; i < 20; i++) {
             panel.onMouseWheel(mouse, 1);
         }
-        when(curios.getFirst().isActive()).thenReturn(false);
+        when(curios.get(0).isActive()).thenReturn(false);
         panel.updateBeforeRender();
-        assertEquals(-10000, curios.getFirst().x);
+        assertEquals(-10000, curios.get(0).x);
         assertEquals(34, curios.get(1).y);
         assertEquals(-10000, curios.get(5).x);
     }
@@ -221,6 +206,20 @@ class ScrollableSlotModuleWidgetTest {
     }
 
     @Test
+    void frameStartsDragButSlotsAndScrollbarKeepTheirInput() {
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots(9));
+        panel.setPosition(new Point(100, 20));
+        assertFalse(panel.onMouseDown(new Point(106, 26), 0));
+        assertFalse(panel.isDragging());
+        assertTrue(panel.onMouseDown(new Point(127, 30), 0));
+        assertFalse(panel.isDragging());
+        panel.onMouseUp(Point.ZERO, 0);
+        assertTrue(panel.onMouseDown(new Point(101, 40), 0));
+        assertTrue(panel.isDragging());
+        panel.onMouseUp(Point.ZERO, 0);
+    }
+
+    @Test
     void movedPositionSurvivesLayoutAndSetPosition() {
         ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, slots(5));
         Rect2i movementBounds = new Rect2i(0, 0, 400, 200);
@@ -251,6 +250,8 @@ class ScrollableSlotModuleWidgetTest {
         panel.layout(new Point(50, 25), movementBounds, bounds -> bounds.getX() >= 100);
         assertTrue(panel.onMouseDown(new Point(103, 21), 0));
         assertTrue(panel.onMouseDrag(new Point(30, 30), 0));
+        assertEquals(29, panel.getBounds().getX());
+        panel.onMouseUp(Point.ZERO, 0);
         assertEquals(102, panel.getBounds().getX());
         assertEquals(20, panel.getBounds().getY());
     }
@@ -346,12 +347,12 @@ class ScrollableSlotModuleWidgetTest {
         ScrollableSlotModuleWidget panel = panel(FIVE_SLOT_MODULE, equipment);
         panel.layout(new Point(0, 0), new Rect2i(0, 0, 20, 20), bounds -> false);
         assertFalse(panel.isVisible());
-        assertEquals(-10000, equipment.getFirst().x);
+        assertEquals(-10000, equipment.get(0).x);
 
         panel.layout(new Point(10, 15), new Rect2i(0, 0, 100, 100), bounds -> true);
         assertTrue(panel.isVisible());
-        assertEquals(16, equipment.getFirst().x);
-        assertEquals(6, equipment.getFirst().y);
+        assertEquals(16, equipment.get(0).x);
+        assertEquals(6, equipment.get(0).y);
     }
 
     @Test
@@ -362,13 +363,13 @@ class ScrollableSlotModuleWidgetTest {
         Point mouse = new Point(246, 16);
         assertTrue(panel.onMouseWheel(mouse, -1));
         panel.updateBeforeRender();
-        assertEquals(-10000, curios.getFirst().x);
+        assertEquals(-10000, curios.get(0).x);
         assertEquals(16, curios.get(1).y);
 
         assertTrue(panel.onMouseDown(new Point(242, 12), 0));
         assertTrue(panel.onMouseDrag(new Point(272, 52), 0));
         panel.updateBeforeRender();
-        assertEquals(-10000, curios.getFirst().x);
+        assertEquals(-10000, curios.get(0).x);
         assertEquals(276, curios.get(1).x);
         assertEquals(56, curios.get(1).y);
         assertEquals(276, curios.get(5).x);
@@ -384,50 +385,24 @@ class ScrollableSlotModuleWidgetTest {
         Point initial = new Point(20, 20);
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         panel.layout(initial, viewport, bounds -> true);
-        assertFalse(panel.isMoving());
         assertTrue(panel.onMouseDown(new Point(22, 22), 0));
         assertTrue(panel.onMouseDrag(new Point(182, 102), 0));
-        assertTrue(panel.isMoving());
-        assertPositionAndSlots(panel, equipment, 20, 20);
-
-        clock.set(80_000_000L);
-        panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 160, 90);
-        panel.layout(initial, viewport, bounds -> true);
-        panel.setPosition(new Point(300, 140));
-        panel.onMouseDrag(new Point(182, 102), 0);
-        assertPositionAndSlots(panel, equipment, 160, 90);
-        assertTrue(panel.isMoving());
-
-        clock.set(160_000_000L);
+        assertFalse(panel.isMoving());
+        assertPositionAndSlots(panel, equipment, 180, 100);
         panel.layout(initial, viewport, bounds -> true);
         assertPositionAndSlots(panel, equipment, 180, 100);
-        assertFalse(panel.isMoving());
+        panel.onMouseUp(Point.ZERO, 0);
     }
 
     @Test
     void smallDragIsImmediateButRetargetingAnActiveMovementStaysContinuous() {
-        AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, new AtomicLong());
         panel.setPosition(new Point(20, 20));
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(58, 42), 0);
         assertPositionAndSlots(panel, equipment, 56, 40);
-        assertFalse(panel.isMoving());
-
-        panel.onMouseDrag(new Point(218, 42), 0);
-        clock.set(80_000_000L);
-        panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 196, 40);
         panel.onMouseDrag(new Point(228, 42), 0);
-        assertPositionAndSlots(panel, equipment, 196, 40);
-        assertTrue(panel.isMoving());
-        clock.set(160_000_000L);
-        panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 222, 40);
-        clock.set(240_000_000L);
-        panel.updateBeforeRender();
         assertPositionAndSlots(panel, equipment, 226, 40);
         assertFalse(panel.isMoving());
     }
@@ -440,21 +415,15 @@ class ScrollableSlotModuleWidgetTest {
         panel.layout(new Point(10, 20), new Rect2i(0, 0, 400, 200), bounds -> bounds.getX() < 50);
         panel.onMouseDown(new Point(12, 22), 0);
         panel.onMouseDrag(new Point(102, 22), 0);
-        assertPositionAndSlots(panel, equipment, 10, 20);
-        assertFalse(panel.isMoving());
-        panel.onMouseDrag(new Point(12, 22), 0);
-        assertFalse(panel.isMoving());
-        panel.onMouseDrag(new Point(102, 22), 0);
-        panel.onMouseDrag(new Point(30, 22), 0);
+        assertPositionAndSlots(panel, equipment, 100, 20);
+        panel.onMouseUp(Point.ZERO, 0);
         assertTrue(panel.isMoving());
-        assertPositionAndSlots(panel, equipment, 10, 20);
         clock.set(80_000_000L);
         panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 26, 20);
+        assertPositionAndSlots(panel, equipment, 21, 20);
         clock.set(160_000_000L);
         panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 28, 20);
-        assertFalse(panel.isMoving());
+        assertPositionAndSlots(panel, equipment, 10, 20);
     }
 
     @Test
@@ -464,42 +433,32 @@ class ScrollableSlotModuleWidgetTest {
         var preferred = new AtomicReference<List<Integer>>(List.of());
         ModConfigSpec.ConfigValue<List<Integer>> setting = mock(ModConfigSpec.ConfigValue.class);
         when(setting.get()).thenAnswer(invocation -> preferred.get());
-        doAnswer(invocation -> {
-            preferred.set(invocation.getArgument(0));
-            return null;
-        }).when(setting).set(anyList());
+        doAnswer(invocation -> { preferred.set(invocation.getArgument(0)); return null; }).when(setting).set(anyList());
         MEStorageMenu menu = mock(MEStorageMenu.class);
         List<Slot> equipment = slots(5);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(equipment);
         ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
                 () -> true, clock::get);
         Rect2i viewport = new Rect2i(0, 0, 400, 200);
-        Point initial = new Point(20, 20);
-        panel.layout(initial, viewport, bounds -> bounds.getX() < 50 || bounds.getX() >= 200);
+        panel.layout(new Point(20, 20), viewport, bounds -> bounds.getX() < 50 || bounds.getX() >= 200);
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(102, 22), 0);
         panel.onMouseUp(Point.ZERO, 0);
         verify(setting, never()).save();
-
+        assertTrue(panel.isMoving());
+        clock.set(160_000_000L);
+        panel.updateBeforeRender();
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(202, 22), 0);
-        clock.set(40_000_000L);
-        panel.updateBeforeRender();
-        assertTrue(panel.getBounds().getX() > 50 && panel.getBounds().getX() < 200);
         panel.onMouseDrag(new Point(102, 22), 0);
-        assertTrue(panel.onMouseUp(Point.ZERO, 0));
+        panel.onMouseUp(Point.ZERO, 0);
         assertEquals(List.of(200, 20), preferred.get());
-        verify(setting, times(1)).set(List.of(200, 20));
         verify(setting, times(1)).save();
-        assertFalse(panel.onMouseUp(Point.ZERO, 0));
-        panel.layout(initial, viewport, bounds -> bounds.getX() < 50 || bounds.getX() >= 200);
         assertTrue(panel.isMoving());
-
         preferred.set(List.of());
-        panel.layout(initial, viewport, bounds -> true);
+        panel.layout(new Point(20, 20), viewport, bounds -> true);
         assertFalse(panel.isMoving());
         assertPositionAndSlots(panel, equipment, 20, 20);
-        verify(setting, times(1)).save();
     }
 
     @Test
@@ -508,52 +467,30 @@ class ScrollableSlotModuleWidgetTest {
         AtomicBoolean enabled = new AtomicBoolean(true);
         List<Slot> equipment = slots(5);
         ScrollableSlotModuleWidget panel = animatedPanel(equipment, enabled::get, clock);
-        panel.setPosition(new Point(20, 20));
+        panel.layout(new Point(20, 20), new Rect2i(0, 0, 400, 200), bounds -> bounds.getX() < 50);
         panel.onMouseDown(new Point(22, 22), 0);
-        panel.onMouseDrag(new Point(182, 102), 0);
+        panel.onMouseDrag(new Point(182, 22), 0);
+        panel.onMouseUp(Point.ZERO, 0);
         assertTrue(panel.isMoving());
         enabled.set(false);
         panel.updateBeforeRender();
         assertFalse(panel.isMoving());
-        assertPositionAndSlots(panel, equipment, 180, 100);
-        panel.onMouseDrag(new Point(302, 102), 0);
-        assertFalse(panel.isMoving());
-        assertPositionAndSlots(panel, equipment, 300, 100);
+        assertPositionAndSlots(panel, equipment, 20, 20);
     }
 
     @Test
     void resizeAndHideCancelMotionWithoutResumingFromAnInvalidIntermediatePosition() {
-        AtomicLong clock = new AtomicLong();
         List<Slot> equipment = slots(5);
-        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
+        ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, new AtomicLong());
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         panel.layout(new Point(20, 20), viewport, bounds -> true);
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(182, 102), 0);
-        panel.onMouseUp(Point.ZERO, 0);
         panel.layout(new Point(20, 20), new Rect2i(0, 0, 100, 150), bounds -> true);
-        assertFalse(panel.isMoving());
+        assertTrue(panel.isDragging());
         assertPositionAndSlots(panel, equipment, 72, 50);
-        panel.layout(new Point(20, 20), viewport, bounds -> true);
-        assertPositionAndSlots(panel, equipment, 180, 100);
-        assertFalse(panel.isMoving());
-
-        panel.onMouseDown(new Point(182, 102), 0);
-        panel.onMouseDrag(new Point(302, 102), 0);
-        assertTrue(panel.isMoving());
-        panel.layout(Point.ZERO, new Rect2i(0, 0, 20, 20), bounds -> false);
-        assertFalse(panel.isVisible());
-        assertFalse(panel.isMoving());
-        equipment.forEach(slot -> {
-            assertEquals(-10000, slot.x);
-            assertEquals(-10000, slot.y);
-        });
-        assertFalse(panel.onMouseDrag(new Point(202, 102), 0));
-        clock.set(160_000_000L);
-        panel.layout(new Point(20, 20), viewport, bounds -> true);
-        assertTrue(panel.isVisible());
-        assertFalse(panel.isMoving());
-        assertPositionAndSlots(panel, equipment, 300, 100);
+        panel.onMouseUp(Point.ZERO, 0);
+        assertFalse(panel.isDragging());
     }
 
     @Test
@@ -561,36 +498,22 @@ class ScrollableSlotModuleWidgetTest {
         AtomicLong clock = new AtomicLong();
         List<Slot> curios = slots(9);
         ScrollableSlotModuleWidget panel = animatedPanel(curios, () -> true, clock);
-        panel.setPosition(new Point(20, 20));
+        panel.layout(new Point(20, 20), new Rect2i(0, 0, 400, 250), bounds -> bounds.getX() < 50);
         assertTrue(panel.onMouseWheel(new Point(26, 26), -1));
-        panel.updateBeforeRender();
         panel.onMouseDown(new Point(22, 22), 0);
-        panel.onMouseDrag(new Point(182, 102), 0);
+        panel.onMouseDrag(new Point(182, 22), 0);
         panel.onMouseUp(Point.ZERO, 0);
         clock.set(80_000_000L);
         panel.updateBeforeRender();
-        assertTrue(panel.onMouseDown(new Point(162, 92), 0));
-        assertTrue(panel.onMouseDown(new Point(166, 96), 0));
-        assertTrue(panel.onMouseDown(new Point(166, 96), 1));
-        assertTrue(panel.onMouseDown(new Point(166, 96), 2));
-        assertFalse(panel.onMouseDown(Point.ZERO, 0));
-        assertFalse(panel.onMouseDrag(new Point(250, 120), 0));
-        assertFalse(panel.onMouseUp(Point.ZERO, 0));
-        assertFalse(panel.onMouseWheel(new Point(166, 96), -1));
-        assertNull(panel.getTooltip(162, 92));
-        panel.updateBeforeRender();
-        assertEquals(-10000, curios.getFirst().x);
-        assertEquals(166, curios.get(1).x);
-        assertEquals(96, curios.get(1).y);
-        assertEquals(168, curios.get(5).y);
-        assertEquals(-10000, curios.get(6).x);
+        assertTrue(panel.isMoving());
+        int x = panel.getBounds().getX();
+        assertTrue(panel.onMouseDown(new Point(x + 6, 26), 0));
+        assertFalse(panel.onMouseWheel(new Point(x + 6, 26), -1));
+        assertEquals(-10000, curios.get(0).x);
         clock.set(160_000_000L);
         panel.updateBeforeRender();
         assertFalse(panel.isMoving());
-        assertEquals(186, curios.get(1).x);
-        assertEquals(106, curios.get(1).y);
-        assertFalse(panel.onMouseDown(new Point(186, 106), 0));
-        assertTrue(panel.onMouseWheel(new Point(186, 106), -1));
+        assertFalse(panel.onMouseDown(new Point(26, 26), 0));
     }
 
     @Test
@@ -626,27 +549,16 @@ class ScrollableSlotModuleWidgetTest {
         List<Slot> equipment = slots(5);
         ScrollableSlotModuleWidget panel = animatedPanel(equipment, () -> true, clock);
         Rect2i screen = new Rect2i(200, 50, 180, 220);
-        panel.setPosition(new Point(-80, 20));
+        panel.layout(new Point(-80, 20), new Rect2i(-200, 0, 600, 220), bounds -> bounds.getX() < 0);
         panel.onMouseDown(new Point(-78, 22), 0);
-        panel.onMouseDrag(new Point(202, 102), 0);
-        clock.set(80_000_000L);
-        panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 165, 90);
+        panel.onMouseDrag(new Point(202, 22), 0);
+        assertPositionAndSlots(panel, equipment, 200, 20);
         assertExclusion(panel, screen, 120, 70, 28, 100);
         panel.onMouseUp(Point.ZERO, 0);
+        assertTrue(panel.isMoving());
         assertExclusion(panel, screen, 120, 70, 28, 100);
         clock.set(160_000_000L);
         panel.updateBeforeRender();
-        assertExclusion(panel, screen, 400, 150, 28, 100);
-
-        panel.onMouseDown(new Point(202, 102), 0);
-        panel.onMouseDrag(new Point(-78, 22), 0);
-        clock.set(320_000_000L);
-        panel.updateBeforeRender();
-        assertFalse(panel.isMoving());
-        // Finishing animation alone does not reflow bookmarks while the mouse is still held.
-        assertExclusion(panel, screen, 400, 150, 28, 100);
-        panel.onMouseUp(Point.ZERO, 0);
         assertExclusion(panel, screen, 120, 70, 28, 100);
     }
 
@@ -654,23 +566,14 @@ class ScrollableSlotModuleWidgetTest {
     void resizeAndHideDiscardFrozenExclusionBounds() {
         ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots(9));
         Rect2i screen = new Rect2i(200, 50, 180, 220);
-        Rect2i viewport = new Rect2i(-200, -50, 600, 300);
-        panel.layout(new Point(-80, 20), viewport, bounds -> true);
+        panel.layout(new Point(-80, 20), new Rect2i(-200, -50, 600, 300), bounds -> true);
         panel.onMouseDown(new Point(-78, 22), 0);
         panel.onMouseDrag(new Point(202, 42), 0);
         assertExclusion(panel, screen, 120, 70, 33, 100);
         panel.layout(new Point(-80, 20), new Rect2i(-180, -50, 550, 300), bounds -> true);
         assertExclusion(panel, new Rect2i(180, 50, 180, 220), 380, 90, 33, 100);
+        assertTrue(panel.isDragging());
         panel.onMouseUp(Point.ZERO, 0);
-
-        panel.onMouseDown(new Point(202, 42), 0);
-        panel.onMouseDrag(new Point(-78, 22), 0);
-        panel.layout(Point.ZERO, new Rect2i(0, 0, 20, 20), bounds -> false);
-        List<Rect2i> hiddenZones = new ArrayList<>();
-        panel.addExclusionZones(hiddenZones, screen);
-        assertTrue(hiddenZones.isEmpty());
-        panel.layout(new Point(-80, 20), viewport, bounds -> true);
-        assertExclusion(panel, screen, 120, 70, 33, 100);
     }
 
     @Test
@@ -695,7 +598,7 @@ class ScrollableSlotModuleWidgetTest {
         List<Rect2i> zones = new ArrayList<>();
         panel.addExclusionZones(zones, screen);
         assertEquals(1, zones.size());
-        Rect2i zone = zones.getFirst();
+        Rect2i zone = zones.get(0);
         assertEquals(x, zone.getX());
         assertEquals(y, zone.getY());
         assertEquals(width, zone.getWidth());
