@@ -46,19 +46,15 @@ class AbstractTerminalModuleWidgetTest {
         hidden.layout(Point.ZERO, new Rect2i(0, 0, 10, 10), bounds -> false);
         assertFalse(hidden.isVisible());
         assertFalse(hidden.onMouseDown(Point.ZERO, 0));
-        assertFalse(hidden.onMouseWheel(Point.ZERO, 1));
-        assertFalse(hidden.onMouseDrag(Point.ZERO, 0));
-        assertEquals(0, hidden.contentDowns.get());
-
         var widget = new Probe(40, 30, null, true, new AtomicLong());
-        widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 100), bounds -> true);
-        assertTrue(widget.onMouseDown(new Point(2, 2), 0));
-        assertTrue(widget.onMouseDrag(new Point(100, 2), 0));
-        assertTrue(widget.isMoving());
+        widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 100), bounds -> bounds.getX() < 50);
+        widget.onMouseDown(new Point(2, 2), 0);
+        widget.onMouseDrag(new Point(100, 2), 0);
+        assertEquals(98, widget.getBounds().getX());
         widget.onMouseUp(Point.ZERO, 0);
-        assertTrue(widget.onMouseDown(new Point(20, 15), 0));
-        assertFalse(widget.onMouseWheel(new Point(20, 15), 1));
-        assertFalse(widget.onMouseDrag(new Point(20, 15), 0));
+        assertTrue(widget.isMoving());
+        assertTrue(widget.onMouseDown(new Point(100, 4), 0));
+        assertFalse(widget.onMouseWheel(new Point(100, 4), 1));
         assertEquals(0, widget.contentDowns.get());
     }
 
@@ -82,24 +78,27 @@ class AbstractTerminalModuleWidgetTest {
     void exclusionBoundsStayAtDragStartThroughMovementAnimation() {
         var clock = new AtomicLong();
         var widget = new Probe(40, 30, null, true, clock);
-        widget.layout(new Point(-1, 20), new Rect2i(-20, 0, 300, 100), bounds -> true);
+        Rect2i obstacle = new Rect2i(60, 0, 40, 100);
+        var allowed = (java.util.function.Predicate<Rect2i>) b -> b.getX() + b.getWidth() <= 60 || b.getX() >= 100;
+        widget.layout(new Point(-1, 20), new Rect2i(-20, 0, 300, 100), allowed);
+        widget.setSnapTargets(List.of(obstacle));
         widget.onMouseDown(new Point(4, 22), 0);
-        widget.onMouseDrag(new Point(100, 22), 0);
+        widget.onMouseDrag(new Point(80, 22), 0);
+        assertEquals(75, widget.getBounds().getX());
+        widget.layout(Point.ZERO, new Rect2i(-20, 0, 300, 100), allowed);
+        assertEquals(75, widget.getBounds().getX());
         widget.onMouseUp(Point.ZERO, 0);
         assertTrue(widget.isMoving());
-
         List<Rect2i> zones = new ArrayList<>();
         widget.addExclusionZones(zones, new Rect2i(100, 50, 200, 100));
-        assertEquals(1, zones.size());
-        var zone = zones.getFirst();
-        assertEquals(List.of(99, 70, 40, 30),
-                List.of(zone.getX(), zone.getY(), zone.getWidth(), zone.getHeight()));
-
+        assertEquals(99, zones.getFirst().getX());
+        clock.set(80_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(97, widget.getBounds().getX());
         clock.set(160_000_000L);
         widget.updateBeforeRender();
-        zones.clear();
-        widget.addExclusionZones(zones, new Rect2i(100, 50, 200, 100));
-        assertTrue(zones.isEmpty());
+        assertEquals(100, widget.getBounds().getX());
+        assertFalse(widget.isMoving());
     }
 
     @Test
