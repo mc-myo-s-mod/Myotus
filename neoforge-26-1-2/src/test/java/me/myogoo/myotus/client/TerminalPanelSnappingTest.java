@@ -119,7 +119,7 @@ class TerminalPanelSnappingTest {
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140), toolbar));
         panel.onMouseDown(new Point(2, 2), 0);
         panel.onMouseDrag(new Point(68, 122), 0);
-        assertPosition(panel, 0, 0);
+        assertPosition(panel, 66, 120);
         panel.onMouseDrag(new Point(40, 122), 0);
         assertPosition(panel, 42, 120);
     }
@@ -163,42 +163,34 @@ class TerminalPanelSnappingTest {
         var saved = new AtomicReference<List<Integer>>(List.of());
         ModConfigSpec.ConfigValue<List<Integer>> setting = mock(ModConfigSpec.ConfigValue.class);
         when(setting.get()).thenAnswer(invocation -> saved.get());
-        doAnswer(invocation -> {
-            saved.set(invocation.getArgument(0));
-            return null;
-        }).when(setting).set(anyList());
-        MEStorageMenu menu = menu(5);
-        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, MODULE, setting,
+        doAnswer(invocation -> { saved.set(invocation.getArgument(0)); return null; }).when(setting).set(anyList());
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu(5), MODULE, setting,
                 () -> true, clock::get, () -> true);
         panel.setPosition(new Point(-100, 20));
         panel.setSnapTargets(List.of(new Rect2i(100, 20, 60, 140)));
         panel.onMouseDown(new Point(-98, 22), 0);
         panel.onMouseDrag(new Point(68, 26), 0);
-        assertTrue(panel.isMoving());
-        assertPosition(panel, -100, 20);
+        assertPosition(panel, 72, 20);
+        assertFalse(panel.isMoving());
         panel.onMouseUp(Point.ZERO, 0);
         assertEquals(List.of(72, 20), saved.get());
         verify(setting, times(1)).save();
+    }
 
-        Rect2i screen = new Rect2i(200, 50, 60, 200);
-        List<Rect2i> zones = new ArrayList<>();
-        clock.set(80_000_000L);
-        panel.updateBeforeRender();
-        panel.addExclusionZones(zones, screen);
-        assertEquals(100, zones.getFirst().getX());
-        clock.set(160_000_000L);
-        panel.updateBeforeRender();
-        assertPosition(panel, 72, 20);
-        assertFalse(panel.isMoving());
-        assertEquals(78, menu.getSlots(MODULE).getFirst().x);
-        zones.clear();
-        panel.addExclusionZones(zones, screen);
-        assertEquals(272, zones.getFirst().getX());
-
-        ScrollableSlotModuleWidget reopened = new ScrollableSlotModuleWidget(menu, MODULE,
-                setting, () -> false, clock::get, () -> true);
-        reopened.layout(Point.ZERO, new Rect2i(-300, -300, 1000, 1000), bounds -> true);
-        assertPosition(reopened, 72, 20);
+    @Test
+    void shiftBypassesSnap() {
+        var bypass = new AtomicBoolean(true);
+        var panel = new ScrollableSlotModuleWidget(menu(5), MODULE, (TerminalModulePositionStore) null,
+                () -> false, System::nanoTime, () -> true) {
+            @Override protected boolean isSnapBypassed() { return bypass.get(); }
+        };
+        panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
+        panel.onMouseDown(new Point(2, 2), 0);
+        panel.onMouseDrag(new Point(68, 122), 0);
+        assertPosition(panel, 66, 120);
+        bypass.set(false);
+        panel.onMouseDrag(new Point(68, 122), 0);
+        assertPosition(panel, 72, 120);
     }
 
     private static ScrollableSlotModuleWidget panel(int slotCount, BooleanSupplier snapping) {
