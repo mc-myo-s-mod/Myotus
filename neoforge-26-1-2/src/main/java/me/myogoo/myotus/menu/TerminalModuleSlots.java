@@ -5,6 +5,7 @@ import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.api.ITerminalModuleCard;
 import me.myogoo.myotus.api.terminal.ITerminalModuleProvider;
 import me.myogoo.myotus.api.terminal.TerminalModuleSlot;
+import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.mixin.ae2.AEBaseMenuAccessor;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,12 +35,30 @@ public final class TerminalModuleSlots {
         private boolean initialized;
         private boolean initializing;
         private boolean closed;
+        private TerminalModuleContainerManager containers;
         private final IdentityHashMap<Item, Object> moduleStates = new IdentityHashMap<>();
         private final Map<Item, List<Slot>> slots = new IdentityHashMap<>();
         private final Map<Slot, ITerminalModuleProvider> providers = new IdentityHashMap<>();
     }
 
     private TerminalModuleSlots() {}
+
+    public static void setContainerManager(State state, TerminalModuleContainerManager manager) {
+        state.containers = Objects.requireNonNull(manager, "manager");
+    }
+
+    public static void syncContainers(State state) {
+        if (state.containers != null) state.containers.syncWithInventory();
+    }
+
+    public static TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
+        Objects.requireNonNull(menu, "menu");
+        Objects.requireNonNull(moduleCard, "moduleCard");
+        if (size <= 0) throw new IllegalArgumentException("size must be positive");
+        State state = state(menu);
+        if (state.closed) throw new IllegalStateException("Menu is closed");
+        return Objects.requireNonNull(state.containers, "module container manager").getOrCreate(moduleCard, size);
+    }
 
     public static void register(Item card, SlotSemantic semantic, ITerminalModuleProvider provider) {
         Objects.requireNonNull(card, "card");
@@ -111,6 +130,7 @@ public final class TerminalModuleSlots {
             registrations().forEach(entry -> entry.provider().onMenuClose(menu));
         } finally {
             state.moduleStates.clear();
+            state.containers = null;
         }
     }
 

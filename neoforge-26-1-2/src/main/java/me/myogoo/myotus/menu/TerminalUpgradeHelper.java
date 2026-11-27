@@ -174,7 +174,7 @@ public class TerminalUpgradeHelper {
         return true;
     }
 
-    private static boolean isVisibleUpgradeCard(Item item) {
+    static boolean isVisibleUpgradeCard(Item item) {
         if (!(item instanceof ITerminalCard card) || !card.isAvailable()) {
             return false;
         }

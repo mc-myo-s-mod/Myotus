@@ -25,6 +25,7 @@ import me.myogoo.myotus.client.gui.widgets.KeyBindingButton;
 import me.myogoo.myotus.config.MyotusConfig;
 import me.myogoo.myotus.dto.MyoModDto;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
+import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
 import me.myogoo.myotus.util.mod.ModIntegrationManager;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -307,6 +308,11 @@ public final class MyotusAPI {
     /** Slot providers must be registered in common setup on both client and server. */
     public static final class TerminalModulesApi {
         private TerminalModulesApi() {}
+
+        /** Returns the persistent container for this module card on the terminal host. */
+        public TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
+            return TerminalModuleSlots.getOrCreateContainer(menu, moduleCard, size);
+        }
 
         /**
          * Register once, after item registration and before any terminal opens (e.g. common setup's enqueueWork).

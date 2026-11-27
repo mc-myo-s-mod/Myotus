@@ -7,6 +7,7 @@ import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.ValueInput;
@@ -26,6 +27,9 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
     @Unique
     private AppEngInternalInventory myotus$upgradeInventory;
 
+    @Unique
+    private TerminalModuleContainerManager myotus$moduleContainers;
+
     @Override
     public AppEngInternalInventory myotus$getUpgradeInventory() {
         if (myotus$upgradeInventory == null) {
@@ -38,9 +42,28 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
         return myotus$upgradeInventory;
     }
 
+    @Inject(method = "onChangeInventory(Lappeng/util/inv/AppEngInternalInventory;I)V", at = @At("TAIL"))
+    private void myotus$onUpgradeInventoryChange(AppEngInternalInventory inventory, int slot, CallbackInfo ci) {
+        if (inventory == myotus$upgradeInventory && myotus$moduleContainers != null) {
+            myotus$moduleContainers.syncWithInventory();
+        }
+    }
+
+    @Override
+    public TerminalModuleContainerManager myotus$getModuleContainerManager() {
+        if (myotus$moduleContainers == null) {
+            var inventory = myotus$getUpgradeInventory();
+            var host = (InternalInventoryHost) (Object) this;
+            myotus$moduleContainers = new TerminalModuleContainerManager(inventory,
+                    () -> host.saveChangedInventory(inventory), host::isClientSide);
+        }
+        return myotus$moduleContainers;
+    }
+
     @Inject(method = "readFromNBT(Lnet/minecraft/world/level/storage/ValueInput;)V", at = @At("TAIL"))
     private void myotus$readUpgradeInventory(ValueInput input, CallbackInfo ci) {
         myotus$getUpgradeInventory().readFromNBT(input, MYOTUS_UPGRADES_NBT);
+        if (myotus$moduleContainers != null) myotus$moduleContainers.syncWithInventory();
     }
 
     @Inject(method = "writeToNBT(Lnet/minecraft/world/level/storage/ValueOutput;)V", at = @At("TAIL"))
