@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /** Internal host-owned container registry. */
@@ -26,13 +27,20 @@ public final class TerminalModuleContainerManager {
     private final Supplier<AppEngInternalInventory> inventorySupplier;
     private final Runnable saveHost;
     private final BooleanSupplier isClientSide;
+    private final IntSupplier activeSlots;
     private final Map<Item, LiveModuleContainer> containers = new HashMap<>();
 
     public TerminalModuleContainerManager(Supplier<AppEngInternalInventory> inventorySupplier, Runnable saveHost,
             BooleanSupplier isClientSide) {
+        this(inventorySupplier, saveHost, isClientSide, () -> MyotusServerConfig.SERVER.terminalUpgradeSlots.get());
+    }
+
+    public TerminalModuleContainerManager(Supplier<AppEngInternalInventory> inventorySupplier, Runnable saveHost,
+            BooleanSupplier isClientSide, IntSupplier activeSlots) {
         this.inventorySupplier = inventorySupplier;
         this.saveHost = saveHost;
         this.isClientSide = isClientSide;
+        this.activeSlots = activeSlots;
     }
 
     TerminalModuleContainer getOrCreate(Item card, int size) {
@@ -82,7 +90,7 @@ public final class TerminalModuleContainerManager {
             AppEngInternalInventory inventory = inventorySupplier.get();
             int found = -1;
             ItemStack stack = ItemStack.EMPTY;
-            int limit = Math.min(inventory.size(), MyotusServerConfig.SERVER.terminalUpgradeSlots.get());
+            int limit = Math.min(inventory.size(), activeSlots.getAsInt());
             if (TerminalUpgradeHelper.isVisibleUpgradeCard(card)) {
                 for (int i = 0; i < limit; i++) {
                     ItemStack candidate = inventory.getStackInSlot(i);

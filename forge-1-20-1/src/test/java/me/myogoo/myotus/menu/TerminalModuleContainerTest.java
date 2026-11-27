@@ -1,25 +1,38 @@
 package me.myogoo.myotus.menu;
 
 import appeng.util.inv.AppEngInternalInventory;
-import me.myogoo.myotus.api.ITerminalModuleCard;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
+import org.mockito.MockedStatic;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 class TerminalModuleContainerTest {
-    private static class Card extends Item implements ITerminalModuleCard {
-        Card() { super(new Item.Properties()); }
+    private MockedStatic<TerminalUpgradeHelper> upgradeHelper;
+
+    @BeforeEach
+    void mockUpgradeCard() {
+        upgradeHelper = mockStatic(TerminalUpgradeHelper.class, CALLS_REAL_METHODS);
+        upgradeHelper.when(() -> TerminalUpgradeHelper.isVisibleUpgradeCard(Items.APPLE)).thenReturn(true);
+    }
+
+    @AfterEach
+    void closeUpgradeHelper() {
+        upgradeHelper.close();
     }
 
     @Test
     void persistsReloadsAndCleansEmptyCard() {
-        Card card = new Card();
+        Item card = Items.APPLE;
         AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 1);
         ItemStack stack = new ItemStack(card);
         upgrades.setItemDirect(0, stack);
@@ -35,7 +48,7 @@ class TerminalModuleContainerTest {
 
     @Test
     void unbindAndReplaceKeepEachCardsOwnItems() {
-        Card card = new Card();
+        Item card = Items.APPLE;
         AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 1);
         ItemStack first = new ItemStack(card);
         upgrades.setItemDirect(0, first);
@@ -61,7 +74,7 @@ class TerminalModuleContainerTest {
 
     @Test
     void viewersShareChangesAndListenersCanUnregister() throws Exception {
-        Card card = new Card();
+        Item card = Items.APPLE;
         AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 1);
         upgrades.setItemDirect(0, new ItemStack(card));
         TerminalModuleContainerManager manager = manager(upgrades, false);
@@ -82,7 +95,7 @@ class TerminalModuleContainerTest {
 
     @Test
     void rejectsNestedStorageAndSizeMismatch() {
-        Card card = new Card();
+        Item card = Items.APPLE;
         AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 1);
         upgrades.setItemDirect(0, new ItemStack(card));
         TerminalModuleContainerManager manager = manager(upgrades, false);
@@ -100,7 +113,7 @@ class TerminalModuleContainerTest {
 
     @Test
     void clientEditsNotifyWithoutWritingCard() throws Exception {
-        Card card = new Card();
+        Item card = Items.APPLE;
         AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 1);
         ItemStack stack = new ItemStack(card);
         upgrades.setItemDirect(0, stack);
@@ -116,6 +129,6 @@ class TerminalModuleContainerTest {
     }
 
     private static TerminalModuleContainerManager manager(AppEngInternalInventory upgrades, boolean client) {
-        return new TerminalModuleContainerManager(() -> upgrades, () -> {}, () -> client);
+        return new TerminalModuleContainerManager(() -> upgrades, () -> {}, () -> client, upgrades::size);
     }
 }
