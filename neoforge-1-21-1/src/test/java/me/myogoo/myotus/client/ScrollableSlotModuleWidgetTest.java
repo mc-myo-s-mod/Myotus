@@ -207,13 +207,16 @@ class ScrollableSlotModuleWidgetTest {
 
     @Test
     void frameStartsDragButSlotsAndScrollbarKeepTheirInput() {
-        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots(9));
+        List<Slot> slots = slots(9);
+        ScrollableSlotModuleWidget panel = panel(SCROLLING_MODULE, slots);
         panel.setPosition(new Point(100, 20));
         assertFalse(panel.onMouseDown(new Point(106, 26), 0));
         assertFalse(panel.isDragging());
-        assertTrue(panel.onMouseDown(new Point(127, 30), 0));
+        assertTrue(panel.onMouseWheel(new Point(127, 30), -1));
         assertFalse(panel.isDragging());
-        panel.onMouseUp(Point.ZERO, 0);
+        panel.updateBeforeRender();
+        assertEquals(-10000, slots.get(0).x);
+        assertEquals(26, slots.get(1).y);
         assertTrue(panel.onMouseDown(new Point(101, 40), 0));
         assertTrue(panel.isDragging());
         panel.onMouseUp(Point.ZERO, 0);
