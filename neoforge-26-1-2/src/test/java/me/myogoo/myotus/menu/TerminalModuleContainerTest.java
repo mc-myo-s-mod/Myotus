@@ -8,6 +8,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -62,6 +63,9 @@ class TerminalModuleContainerTest {
             manager.syncWithInventory();
             assertFalse(container.isCardBound());
             assertTrue(container.isEmpty());
+            assertFalse(container.canPlaceItem(0, new ItemStack(Items.DIAMOND)));
+            container.setItem(0, new ItemStack(Items.DIAMOND));
+            assertTrue(container.isEmpty());
             assertTrue(TerminalModuleContainerCodec.hasStoredItems(first));
             var second = new ItemStack(Items.APPLE);
             inventory.setItemDirect(0, second);
@@ -74,7 +78,23 @@ class TerminalModuleContainerTest {
             inventory.setItemDirect(0, second);
             manager.syncWithInventory();
             assertTrue(container.getItem(0).is(Items.GOLD_INGOT));
-            assertEquals(6, changes.get());
+            assertEquals(7, changes.get());
+        }
+    }
+
+    @Test
+    void reloadsContentsChangedOnSameCardStack() {
+        try (var visible = mockStatic(TerminalUpgradeHelper.class, CALLS_REAL_METHODS)) {
+            visible.when(() -> TerminalUpgradeHelper.isVisibleUpgradeCard(Items.APPLE)).thenReturn(true);
+            var inventory = new AppEngInternalInventory(1);
+            var card = new ItemStack(Items.APPLE);
+            inventory.setItemDirect(0, card);
+            var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> false, inventory::size);
+            var container = manager.getOrCreate(Items.APPLE, 1);
+            card.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(java.util.List.of(new ItemStack(Items.DIAMOND))));
+            manager.syncWithInventory();
+            assertSame(card, inventory.getStackInSlot(0));
+            assertTrue(container.getItem(0).is(Items.DIAMOND));
         }
     }
 
