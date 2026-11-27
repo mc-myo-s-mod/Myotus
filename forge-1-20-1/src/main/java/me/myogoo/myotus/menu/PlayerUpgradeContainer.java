@@ -36,6 +36,12 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
 
     private final ServerPlayer player;
     private final String storageKey;
+    private final TerminalModuleContainerManager moduleContainers =
+            new TerminalModuleContainerManager(() -> this, this::saveChanges, () -> false);
+
+    public TerminalModuleContainerManager getModuleContainerManager() {
+        return moduleContainers;
+    }
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
@@ -90,6 +96,7 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
             WirelessTerminalUpgradeTransfer.migrate(player, itemHost.getItemStack(), storageKey, this,
                     Math.min(MyotusServerConfig.SERVER.terminalUpgradeSlots.get(), SIZE));
         }
+        moduleContainers.syncWithInventory();
         setHost(this); // 로드 완료 후 호스트 등록 → 이후 변경 시 자동 저장
     }
 
@@ -100,6 +107,7 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
 
     @Override
     public void onChangeInventory(InternalInventory inv, int slot) {
+        moduleContainers.syncWithInventory();
     }
 
     @Override

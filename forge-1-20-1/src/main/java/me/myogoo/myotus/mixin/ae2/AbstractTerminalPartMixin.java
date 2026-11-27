@@ -7,6 +7,7 @@ import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -25,11 +26,22 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
     @Unique
     private AppEngInternalInventory myotus$upgradeInventory;
 
+    @Unique
+    private final TerminalModuleContainerManager myotus$moduleContainers = new TerminalModuleContainerManager(
+            this::myotus$getUpgradeInventory, () -> ((InternalInventoryHost) this).saveChanges(),
+            () -> ((InternalInventoryHost) this).isClientSide());
+
+    @Override
+    public TerminalModuleContainerManager myotus$getModuleContainerManager() {
+        return myotus$moduleContainers;
+    }
+
     @Override
     public AppEngInternalInventory myotus$getUpgradeInventory() {
         if (myotus$upgradeInventory == null) {
             myotus$upgradeInventory = new AppEngInternalInventory(
-                    (InternalInventoryHost) (Object) this,
+                    TerminalModuleContainerManager.observingHost((InternalInventoryHost) (Object) this,
+                            myotus$moduleContainers::syncWithInventory),
                     PlayerUpgradeContainer.SIZE,
                     1,
                     TerminalUpgradeSlotFilter.INSTANCE);
@@ -40,6 +52,7 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
     @Inject(method = "readFromNBT", at = @At("TAIL"))
     private void myotus$readUpgradeInventory(CompoundTag data, CallbackInfo ci) {
         myotus$getUpgradeInventory().readFromNBT(data, MYOTUS_UPGRADES_NBT);
+        myotus$moduleContainers.syncWithInventory();
     }
 
     @Inject(method = "writeToNBT", at = @At("TAIL"))

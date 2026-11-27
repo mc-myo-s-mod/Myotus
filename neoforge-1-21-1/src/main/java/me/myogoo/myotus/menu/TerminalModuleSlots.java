@@ -4,6 +4,7 @@ import appeng.menu.SlotSemantic;
 import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.api.ITerminalModuleCard;
 import me.myogoo.myotus.api.terminal.ITerminalModuleProvider;
+import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.api.terminal.TerminalModuleSlot;
 import me.myogoo.myotus.mixin.ae2.AEBaseMenuAccessor;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -75,6 +76,14 @@ public final class TerminalModuleSlots {
         return ((TerminalModuleMenu) menu).myotus$getModuleSlots();
     }
 
+    public static TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
+        Objects.requireNonNull(menu, "menu");
+        Objects.requireNonNull(moduleCard, "moduleCard");
+        if (size <= 0) throw new IllegalArgumentException("Container size must be positive");
+        if (state(menu).closed) throw new IllegalStateException("Menu is closed");
+        return ((TerminalModuleMenu) menu).myotus$getModuleContainerManager().getOrCreate(moduleCard, size);
+    }
+
     private static void requireModuleCard(Item card) {
         Objects.requireNonNull(card, "moduleCard");
         if (!(card instanceof ITerminalModuleCard)) {
@@ -111,6 +120,7 @@ public final class TerminalModuleSlots {
             registrations().forEach(entry -> entry.provider().onMenuClose(menu));
         } finally {
             state.moduleStates.clear();
+            ((TerminalModuleMenu) menu).myotus$clearModuleContainerManager();
         }
     }
 

@@ -36,6 +36,8 @@ public abstract class AbstractContainerMenuMixin {
     void myotus$dispatchUpgradeClose(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer && (Object) this instanceof MEStorageMenu) {
             ((TerminalModuleLifecycleBridge) this).myotus$dispatchTerminalClose();
+        } else if (player.level().isClientSide() && (Object) this instanceof MEStorageMenu menu) {
+            TerminalModuleSlots.onClientMenuClose(menu);
         }
     }
 }

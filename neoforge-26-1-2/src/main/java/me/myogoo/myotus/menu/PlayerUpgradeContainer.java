@@ -39,6 +39,7 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
 
     private final ServerPlayer player;
     private final String storageKey;
+    private final TerminalModuleContainerManager moduleContainers;
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
@@ -84,6 +85,7 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
         super(null, SIZE, 1, TerminalUpgradeSlotFilter.INSTANCE); // host=null 로 시작하여 로드 중 save 이벤트 방지
         this.player = player;
         this.storageKey = storageKey;
+        this.moduleContainers = new TerminalModuleContainerManager(this, () -> saveChangedInventory(this), () -> false);
 
         if (player.getPersistentData().contains(storageKey)) {
             readFromNBT(TagValueInput.create(ProblemReporter.DISCARDING, player.registryAccess(),
@@ -96,6 +98,16 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
         }
 
         setHost(this); // 로드 완료 후 호스트 등록 → 이후 변경 시 자동 저장
+    }
+
+    public TerminalModuleContainerManager getModuleContainerManager() {
+        moduleContainers.syncWithInventory();
+        return moduleContainers;
+    }
+
+    @Override
+    public void onChangeInventory(AppEngInternalInventory inv, int slot) {
+        moduleContainers.syncWithInventory();
     }
 
     @Override

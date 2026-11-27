@@ -5,6 +5,7 @@ import me.myogoo.myotus.api.ITerminalCard;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
 import me.myogoo.myotus.menu.TerminalModuleLifecycleBridge;
+import me.myogoo.myotus.menu.TerminalModuleMenu;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -50,6 +51,8 @@ public abstract class AbstractContainerMenuMixin {
                 }
             }
             TerminalModuleSlots.onMenuClose(menu);
+        } else if ((Object) this instanceof MEStorageMenu menu) {
+            ((TerminalModuleMenu) menu).myotus$clearModuleContainerManager();
         }
     }
 }

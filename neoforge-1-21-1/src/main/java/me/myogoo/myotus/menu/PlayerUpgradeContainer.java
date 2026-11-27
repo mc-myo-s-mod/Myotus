@@ -17,6 +17,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.util.regex.Pattern;
+import java.lang.ref.WeakReference;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Stores upgrade slot contents in player persistent data using a terminal-specific key.
@@ -36,6 +40,22 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
 
     private final ServerPlayer player;
     private final String storageKey;
+    private final TerminalModuleContainerManager moduleContainers;
+    private static final Map<ServerPlayer, Map<String, WeakReference<PlayerUpgradeContainer>>> OPEN = new WeakHashMap<>();
+
+    public static PlayerUpgradeContainer shared(ServerPlayer player, ITerminalHost host) {
+        String key = TerminalUpgradeStorageKey.of(host);
+        var byKey = OPEN.computeIfAbsent(player, ignored -> new HashMap<>());
+        var reference = byKey.get(key);
+        PlayerUpgradeContainer result = reference == null ? null : reference.get();
+        if (result == null) {
+            result = new PlayerUpgradeContainer(player, key, host);
+            byKey.put(key, new WeakReference<>(result));
+        }
+        return result;
+    }
+
+    public TerminalModuleContainerManager getModuleContainerManager() { return moduleContainers; }
 
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
@@ -81,6 +101,8 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
         super(null, SIZE, 1, TerminalUpgradeSlotFilter.INSTANCE); // host=null 로 시작하여 로드 중 save 이벤트 방지
         this.player = player;
         this.storageKey = storageKey;
+        this.moduleContainers = new TerminalModuleContainerManager(this, () -> saveChangedInventory(this),
+                () -> false, () -> MyotusConfig.SERVER.terminalUpgradeSlots.get());
 
         if (player.getPersistentData().contains(storageKey)) {
             readFromNBT(player.getPersistentData(), storageKey, player.registryAccess());
@@ -91,7 +113,14 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
                     Math.min(MyotusConfig.SERVER.terminalUpgradeSlots.get(), SIZE));
         }
 
+        moduleContainers.syncWithInventory();
+
         setHost(this); // 로드 완료 후 호스트 등록 → 이후 변경 시 자동 저장
+    }
+
+    @Override
+    public void onChangeInventory(AppEngInternalInventory inv, int slot) {
+        moduleContainers.syncWithInventory();
     }
 
     @Override

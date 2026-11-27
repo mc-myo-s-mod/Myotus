@@ -19,6 +19,7 @@ import me.myogoo.myotus.api.experience.ExperienceStorageAdapter;
 import me.myogoo.myotus.api.registrar.IConfigRegistrar;
 import me.myogoo.myotus.api.registrar.ICreativeTabRegistrar;
 import me.myogoo.myotus.api.terminal.ITerminalModuleProvider;
+import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.client.TerminalModuleRecipeTransfers;
 import me.myogoo.myotus.client.TerminalModuleWidgets;
 import me.myogoo.myotus.client.gui.widgets.KeyBindingButton;
@@ -307,6 +308,10 @@ public final class MyotusAPI {
     /** Slot providers must be registered in common setup on both client and server. */
     public static final class TerminalModulesApi {
         private TerminalModulesApi() {}
+
+        public TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
+            return TerminalModuleSlots.getOrCreateContainer(menu, moduleCard, size);
+        }
 
         /**
          * Register once, after item registration and before any terminal opens (e.g. common setup's enqueueWork).

@@ -14,6 +14,7 @@ import me.myogoo.myotus.menu.TerminalModuleMenu;
 import me.myogoo.myotus.menu.TerminalCardLifecycle;
 import me.myogoo.myotus.menu.TerminalModuleLifecycleBridge;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -70,6 +71,7 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
 
     @Inject(method = "broadcastChanges", remap = true, at = @At("HEAD"), cancellable = true)
     private void myotus$onBroadcastChanges(CallbackInfo ci) {
+        TerminalModuleSlots.syncContainers((MEStorageMenu) (Object) this);
         if (this.getPlayer().level().isClientSide()) {
             return;
         }
@@ -102,14 +104,20 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
         // Placed terminal parts keep upgrades in the part NBT so AE2 can drop them when removed.
         // Item-backed terminals keep the previous per-player storage.
         AppEngInternalInventory upgradeInv;
+        TerminalModuleContainerManager containers;
         if (host instanceof TerminalUpgradeHost upgradeHost) {
             upgradeInv = upgradeHost.myotus$getUpgradeInventory();
+            containers = upgradeHost.myotus$getModuleContainerManager();
         } else {
             upgradeInv = (this.getPlayer() instanceof ServerPlayer serverPlayer)
                     ? new PlayerUpgradeContainer(serverPlayer, host)
                     : new AppEngInternalInventory(null, PlayerUpgradeContainer.SIZE, 1,
                             TerminalUpgradeSlotFilter.INSTANCE);
+            containers = upgradeInv instanceof PlayerUpgradeContainer playerUpgrades
+                    ? playerUpgrades.getModuleContainerManager()
+                    : new TerminalModuleContainerManager(() -> upgradeInv, () -> {}, () -> true);
         }
+        TerminalModuleSlots.setContainerManager((MEStorageMenu) (Object) this, containers);
 
         int slotCount = Math.min(MyotusServerConfig.SERVER.terminalUpgradeSlots.get(), upgradeInv.size());
         for (int i = 0; i < slotCount; i++) {

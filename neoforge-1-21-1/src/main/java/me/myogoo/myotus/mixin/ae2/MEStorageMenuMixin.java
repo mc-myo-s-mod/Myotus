@@ -17,6 +17,7 @@ import me.myogoo.myotus.menu.TerminalUpgradeHost;
 import me.myogoo.myotus.menu.TerminalModuleMenu;
 import me.myogoo.myotus.menu.TerminalModuleLifecycleBridge;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
@@ -34,6 +35,19 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
 
     @Unique
     private final TerminalModuleSlots.State myotus$moduleSlots = new TerminalModuleSlots.State();
+
+    @Unique
+    private TerminalModuleContainerManager myotus$moduleContainers;
+
+    @Override
+    public TerminalModuleContainerManager myotus$getModuleContainerManager() {
+        return myotus$moduleContainers;
+    }
+
+    @Override
+    public void myotus$clearModuleContainerManager() {
+        myotus$moduleContainers = null;
+    }
 
     @Override
     public TerminalModuleSlots.State myotus$getModuleSlots() {
@@ -75,6 +89,7 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
 
     @Inject(method = "broadcastChanges", at = @At("HEAD"), cancellable = true)
     private void myotus$onBroadcastChanges(CallbackInfo ci) {
+        if (myotus$moduleContainers != null) myotus$moduleContainers.syncWithInventory();
         if (this.getPlayer().level().isClientSide()) {
             return;
         }
@@ -134,11 +149,16 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
         AppEngInternalInventory upgradeInv;
         if (host instanceof TerminalUpgradeHost upgradeHost) {
             upgradeInv = upgradeHost.myotus$getUpgradeInventory();
+            myotus$moduleContainers = upgradeHost.myotus$getModuleContainerManager();
         } else {
             upgradeInv = (this.getPlayer() instanceof ServerPlayer serverPlayer)
-                    ? new PlayerUpgradeContainer(serverPlayer, host)
+                    ? PlayerUpgradeContainer.shared(serverPlayer, host)
                     : new AppEngInternalInventory(null, PlayerUpgradeContainer.SIZE, 1,
                             TerminalUpgradeSlotFilter.INSTANCE);
+            myotus$moduleContainers = upgradeInv instanceof PlayerUpgradeContainer playerUpgrades
+                    ? playerUpgrades.getModuleContainerManager()
+                    : new TerminalModuleContainerManager(upgradeInv, () -> {}, () -> true,
+                            () -> MyotusConfig.SERVER.terminalUpgradeSlots.get());
         }
 
         int slotCount = Math.min(MyotusConfig.SERVER.terminalUpgradeSlots.get(), upgradeInv.size());
