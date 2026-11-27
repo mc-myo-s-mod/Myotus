@@ -7,7 +7,9 @@ import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
+import me.myogoo.myotus.config.MyotusConfig;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -26,6 +28,20 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
     @Unique
     private AppEngInternalInventory myotus$upgradeInventory;
 
+    @Unique
+    private TerminalModuleContainerManager myotus$moduleContainers;
+
+    @Override
+    public TerminalModuleContainerManager myotus$getModuleContainerManager() {
+        if (myotus$moduleContainers == null) {
+            InternalInventoryHost part = (InternalInventoryHost) (Object) this;
+            myotus$moduleContainers = new TerminalModuleContainerManager(myotus$getUpgradeInventory(),
+                    () -> part.saveChangedInventory(myotus$getUpgradeInventory()), part::isClientSide,
+                    () -> MyotusConfig.SERVER.terminalUpgradeSlots.get());
+        }
+        return myotus$moduleContainers;
+    }
+
     @Override
     public AppEngInternalInventory myotus$getUpgradeInventory() {
         if (myotus$upgradeInventory == null) {
@@ -38,9 +54,17 @@ public abstract class AbstractTerminalPartMixin implements TerminalUpgradeHost {
         return myotus$upgradeInventory;
     }
 
+    @Inject(method = "onChangeInventory", at = @At("TAIL"))
+    private void myotus$onInventoryChanged(AppEngInternalInventory inv, int slot, CallbackInfo ci) {
+        if (inv == myotus$upgradeInventory && myotus$moduleContainers != null) {
+            myotus$moduleContainers.syncWithInventory();
+        }
+    }
+
     @Inject(method = "readFromNBT", at = @At("TAIL"))
     private void myotus$readUpgradeInventory(CompoundTag data, HolderLookup.Provider registries, CallbackInfo ci) {
         myotus$getUpgradeInventory().readFromNBT(data, MYOTUS_UPGRADES_NBT, registries);
+        if (myotus$moduleContainers != null) myotus$moduleContainers.syncWithInventory();
     }
 
     @Inject(method = "writeToNBT", at = @At("TAIL"))
