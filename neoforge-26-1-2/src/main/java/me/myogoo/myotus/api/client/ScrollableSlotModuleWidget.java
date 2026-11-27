@@ -118,7 +118,9 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
 
     @Override
     protected boolean canStartDrag(Point mouse) {
-        if (scrolling() && mouse.isIn(scrollbar.getBounds())) return false;
+        if (super.canStartDrag(mouse)) return true;
+        if (scrolling() && mouse.isIn(new Rect2i(getX() + COLUMN_WIDTH - SCROLLBAR_INSET,
+                getY() + PADDING + 1, SCROLLBAR_WIDTH, rows() * SLOT_SIZE - 2))) return false;
         for (Slot slot : visibleSlots()) {
             if (slot.isActive() && mouse.getX() >= slot.x && mouse.getX() < slot.x + 16
                     && mouse.getY() >= slot.y && mouse.getY() < slot.y + 16) return false;
