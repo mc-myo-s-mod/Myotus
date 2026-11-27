@@ -34,6 +34,21 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ScrollableSlotModuleWidgetTest {
+    @Test
+    void frameStartsDragButSlotsAndScrollbarKeepTheirInput() {
+        var panel = panel(SCROLLING_MODULE, slots(9));
+        panel.setPosition(new Point(100, 20));
+        assertFalse(panel.onMouseDown(new Point(106, 26), 0));
+        assertFalse(panel.isDragging());
+        assertTrue(panel.onMouseDown(new Point(127, 30), 0));
+        assertFalse(panel.isDragging());
+        panel.onMouseUp(Point.ZERO, 0);
+        assertTrue(panel.onMouseDown(new Point(101, 50), 0));
+        assertTrue(panel.isDragging());
+        panel.onMouseDrag(new Point(151, 50), 0);
+        assertEquals(150, panel.getBounds().getX());
+        panel.onMouseUp(Point.ZERO, 0);
+    }
     private static final SlotSemantic FIVE_SLOT_MODULE = SlotSemantics.register("myotus_test_five_slots", false);
     private static final SlotSemantic SCROLLING_MODULE = SlotSemantics.register("myotus_test_scrolling_slots", false);
 

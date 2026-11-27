@@ -25,6 +25,62 @@ import static org.mockito.Mockito.when;
 
 class AbstractTerminalModuleWidgetTest {
     @Test
+    void blockedDropGlidesAndSettlesAtNearestEdgeWithFrozenExclusion() {
+        var clock = new AtomicLong();
+        var widget = new Probe(40, 30, null, true, clock);
+        var obstacle = new Rect2i(60, 0, 40, 100);
+        var viewport = new Rect2i(-100, 0, 300, 100);
+        widget.layout(new Point(-10, 10), viewport, bounds -> bounds.getX() + bounds.getWidth() <= 60
+                || bounds.getX() >= 100);
+        widget.setSnapTargets(List.of(obstacle));
+        widget.onMouseDown(new Point(-8, 12), 0);
+        widget.onMouseDrag(new Point(72, 12), 0);
+        assertEquals(70, widget.getBounds().getX());
+        assertFalse(widget.isMoving());
+        widget.layout(Point.ZERO, viewport, bounds -> bounds.getX() + bounds.getWidth() <= 60
+                || bounds.getX() >= 100);
+        assertEquals(70, widget.getBounds().getX());
+        widget.onMouseUp(Point.ZERO, 0);
+        assertTrue(widget.isMoving());
+        List<Rect2i> zones = new ArrayList<>();
+        widget.addExclusionZones(zones, new Rect2i(100, 0, 100, 100));
+        assertEquals(90, zones.getFirst().getX());
+        clock.set(80_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(96, widget.getBounds().getX());
+        clock.set(160_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(100, widget.getBounds().getX());
+    }
+
+    @Test
+    void shiftBypassKeepsRawPosition() {
+        var widget = new AbstractTerminalModuleWidget(40, 30, () -> false, System::nanoTime, () -> true) {
+            @Override protected boolean isSnapBypassed() { return true; }
+        };
+        widget.setSnapTargets(List.of(new Rect2i(100, 0, 40, 30)));
+        widget.onMouseDown(new Point(2, 2), 0);
+        widget.onMouseDrag(new Point(59, 2), 0);
+        assertEquals(57, widget.getBounds().getX());
+    }
+
+    @Test
+    void blockedDropReturnsToLastValidPositionWithoutSavingUnchangedPosition() {
+        var clock = new AtomicLong();
+        var store = mockConfigValue(List.of());
+        var widget = new Probe(40, 30, store, true, clock);
+        widget.layout(new Point(10, 10), new Rect2i(0, 0, 200, 100), bounds -> bounds.getX() == 10);
+        widget.onMouseDown(new Point(12, 12), 0);
+        widget.onMouseDrag(new Point(102, 12), 0);
+        assertEquals(100, widget.getBounds().getX());
+        widget.onMouseUp(Point.ZERO, 0);
+        assertTrue(widget.isMoving());
+        clock.set(160_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(10, widget.getBounds().getX());
+        verify(store, never()).save();
+    }
+    @Test
     void constructionDoesNotDispatchSubclassHooksAndDragHandleSkipsContentInput() {
         var widget = new Probe(40, 30, null, false, new AtomicLong());
 
