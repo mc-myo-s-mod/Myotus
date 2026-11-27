@@ -30,15 +30,15 @@ class TerminalModuleContainerTest {
             var card = new ItemStack(Items.APPLE);
             inventory.setItemDirect(0, card);
             AtomicInteger saves = new AtomicInteger();
-            var manager = new TerminalModuleContainerManager(inventory, saves::incrementAndGet, () -> false);
+            var manager = new TerminalModuleContainerManager(inventory, saves::incrementAndGet, () -> false, inventory::size);
             var container = manager.getOrCreate(Items.APPLE, 2);
             container.setItem(1, new ItemStack(Items.DIAMOND, 3));
             assertTrue(TerminalModuleContainerCodec.hasStoredItems(card));
-            var reopened = new TerminalModuleContainerManager(inventory, () -> {}, () -> false)
+            var reopened = new TerminalModuleContainerManager(inventory, () -> {}, () -> false, inventory::size)
                     .getOrCreate(Items.APPLE, 2);
             assertEquals(3, reopened.getItem(1).getCount());
             assertEquals(2, container.removeItem(1, 2).getCount());
-            assertEquals(1, new TerminalModuleContainerManager(inventory, () -> {}, () -> false)
+            assertEquals(1, new TerminalModuleContainerManager(inventory, () -> {}, () -> false, inventory::size)
                     .getOrCreate(Items.APPLE, 2).getItem(1).getCount());
             container.clearContent();
             assertFalse(card.has(DataComponents.CONTAINER));
@@ -53,7 +53,7 @@ class TerminalModuleContainerTest {
             var inventory = new AppEngInternalInventory(1);
             var first = new ItemStack(Items.APPLE);
             inventory.setItemDirect(0, first);
-            var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> false);
+            var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> false, inventory::size);
             var container = manager.getOrCreate(Items.APPLE, 1);
             AtomicInteger changes = new AtomicInteger();
             container.addChangeListener(changes::incrementAndGet);
@@ -84,7 +84,7 @@ class TerminalModuleContainerTest {
             visible.when(() -> TerminalUpgradeHelper.isVisibleUpgradeCard(Items.APPLE)).thenReturn(true);
             var inventory = new AppEngInternalInventory(1);
             inventory.setItemDirect(0, new ItemStack(Items.APPLE));
-            var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> false);
+            var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> false, inventory::size);
             TerminalModuleContainer first = manager.getOrCreate(Items.APPLE, 1);
             TerminalModuleContainer second = manager.getOrCreate(Items.APPLE, 1);
             assertSame(first, second);
@@ -103,7 +103,7 @@ class TerminalModuleContainerTest {
     @Test
     void rejectsStoredContentsAndDifferentSizes() {
         var inventory = new AppEngInternalInventory(1);
-        var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> true);
+        var manager = new TerminalModuleContainerManager(inventory, () -> {}, () -> true, inventory::size);
         var container = manager.getOrCreate(Items.APPLE, 1);
         var card = new ItemStack(Items.APPLE);
         assertTrue(container.canPlaceItem(0, card));
@@ -125,7 +125,7 @@ class TerminalModuleContainerTest {
         var inventory = new AppEngInternalInventory(1);
         var card = new ItemStack(Items.APPLE);
         inventory.setItemDirect(0, card);
-        var manager = new TerminalModuleContainerManager(inventory, () -> fail("client saved host"), () -> true);
+        var manager = new TerminalModuleContainerManager(inventory, () -> fail("client saved host"), () -> true, inventory::size);
         var container = manager.getOrCreate(Items.APPLE, 1);
         AtomicInteger calls = new AtomicInteger();
         try (var ignored = container.addChangeListener(calls::incrementAndGet)) {

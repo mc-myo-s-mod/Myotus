@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 import appeng.util.inv.AppEngInternalInventory;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
@@ -21,12 +22,18 @@ public final class TerminalModuleContainerManager {
     private final AppEngInternalInventory inventory;
     private final Runnable saveHost;
     private final BooleanSupplier isClientSide;
+    private final IntSupplier activeSlots;
     private final Map<Item, LiveModuleContainer> containers = new HashMap<>();
 
     public TerminalModuleContainerManager(AppEngInternalInventory inventory, Runnable saveHost, BooleanSupplier isClientSide) {
+        this(inventory, saveHost, isClientSide, MyotusConfig.SERVER.terminalUpgradeSlots::get);
+    }
+
+    public TerminalModuleContainerManager(AppEngInternalInventory inventory, Runnable saveHost, BooleanSupplier isClientSide, IntSupplier activeSlots) {
         this.inventory = inventory;
         this.saveHost = saveHost;
         this.isClientSide = isClientSide;
+        this.activeSlots = activeSlots;
     }
 
     public TerminalModuleContainer getOrCreate(Item card, int size) {
@@ -65,7 +72,7 @@ public final class TerminalModuleContainerManager {
         private void sync() {
             int found = -1;
             if (!isClientSide.getAsBoolean() && TerminalUpgradeHelper.isVisibleUpgradeCard(card)) {
-                int limit = Math.min(inventory.size(), MyotusConfig.SERVER.terminalUpgradeSlots.get());
+                int limit = Math.min(inventory.size(), activeSlots.getAsInt());
                 for (int i = 0; i < limit; i++) {
                     if (inventory.getStackInSlot(i).is(card)) { found = i; break; }
                 }
