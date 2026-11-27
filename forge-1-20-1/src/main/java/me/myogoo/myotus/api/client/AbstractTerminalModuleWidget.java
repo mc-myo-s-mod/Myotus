@@ -40,7 +40,6 @@ import org.jetbrains.annotations.ApiStatus;
  */
 public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private static final long MOVE_DURATION_NANOS = 160_000_000L;
-    private static final int ANIMATED_MOVE_DISTANCE = 36;
     private static final int SNAP_DISTANCE = 6;
     private static final Blitter PANEL_FRAME = Blitter.texture("guis/extra_panels.png", 128, 128);
 
@@ -59,7 +58,10 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private Point dragStartPosition;
     private Rect2i dragExclusionBounds;
     private boolean movedDuringDrag;
-    private boolean blockedDuringDrag;
+    private Point lastValidDragPosition;
+    private @Nullable Point dropPreviewPosition;
+    private int snappedEdgeX;
+    private int snappedEdgeY;
     private Point animationStart;
     private Point animationTarget;
     private long animationStartedAt;
@@ -174,6 +176,10 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         return animationTarget != null;
     }
 
+    public final boolean isDragging() {
+        return dragOffset != null;
+    }
+
     private void updateMovement() {
         if (animationTarget == null) {
             return;
@@ -191,6 +197,24 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     /** Keep the user's preferred position intact when the viewport needs a temporary fallback. */
     public final void layout(Point defaultPosition, Rect2i movementBounds, Predicate<Rect2i> canPlace) {
+        boolean boundsChanged = this.movementBounds != null && (this.movementBounds.getX() != movementBounds.getX()
+                || this.movementBounds.getY() != movementBounds.getY()
+                || this.movementBounds.getWidth() != movementBounds.getWidth()
+                || this.movementBounds.getHeight() != movementBounds.getHeight());
+        if (dragOffset != null) {
+            this.movementBounds = movementBounds;
+            this.canPlace = canPlace;
+            if (boundsChanged) {
+                dragExclusionBounds = null;
+                Point clamped = clamp(new Point(x, y));
+                x = clamped.getX();
+                y = clamped.getY();
+            }
+            Point current = new Point(x, y);
+            dropPreviewPosition = canPlace(current) ? null : resolveDropPosition(current);
+            updateBeforeRender();
+            return;
+        }
         if (this.movementBounds != null && (this.movementBounds.getX() != movementBounds.getX()
                 || this.movementBounds.getY() != movementBounds.getY()
                 || this.movementBounds.getWidth() != movementBounds.getWidth()
@@ -240,6 +264,8 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     }
 
     private Point snapPosition(Point raw) {
+        snappedEdgeX = 0;
+        snappedEdgeY = 0;
         if (snapTargets.isEmpty() || !snapMovement.getAsBoolean()) {
             return raw;
         }
@@ -293,6 +319,61 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
                 }
                 best = candidate;
                 bestAxes = axes;
+                bestDistance = distance;
+            }
+        }
+        if (bestAxes > 0) {
+            for (Rect2i target : snapTargets) {
+                if (target.getWidth() <= 0 || target.getHeight() <= 0) continue;
+                int right = target.getX() + target.getWidth(), bottom = target.getY() + target.getHeight();
+                if ((best.getX() != raw.getX() || alignedX) && snappedEdgeX == 0
+                        && raw.getY() + height + SNAP_DISTANCE >= target.getY() && raw.getY() <= bottom + SNAP_DISTANCE) {
+                    if (best.getX() == target.getX() - width || best.getX() == right - width) snappedEdgeX = 1;
+                    else if (best.getX() == right || best.getX() == target.getX()) snappedEdgeX = -1;
+                }
+                if ((best.getY() != raw.getY() || alignedY) && snappedEdgeY == 0
+                        && raw.getX() + width + SNAP_DISTANCE >= target.getX() && raw.getX() <= right + SNAP_DISTANCE) {
+                    if (best.getY() == target.getY() - height || best.getY() == bottom - height) snappedEdgeY = 1;
+                    else if (best.getY() == bottom || best.getY() == target.getY()) snappedEdgeY = -1;
+                }
+            }
+        }
+        return best;
+    }
+
+    private Point clearSnapAxes(Point raw) {
+        snappedEdgeX = 0;
+        snappedEdgeY = 0;
+        return raw;
+    }
+
+    private Point resolveDropPosition(Point raw) {
+        Point best = lastValidDragPosition != null && canPlace(lastValidDragPosition)
+                ? lastValidDragPosition : clamp(new Point(x, y));
+        int bestDistance = canPlace(best)
+                ? Math.abs(best.getX() - raw.getX()) + Math.abs(best.getY() - raw.getY()) : Integer.MAX_VALUE;
+        var xs = new LinkedHashSet<Integer>();
+        var ys = new LinkedHashSet<Integer>();
+        xs.add(raw.getX());
+        ys.add(raw.getY());
+        if (lastValidDragPosition != null) {
+            xs.add(lastValidDragPosition.getX());
+            ys.add(lastValidDragPosition.getY());
+        }
+        int width = getBounds().getWidth(), height = getBounds().getHeight();
+        for (Rect2i target : snapTargets) {
+            int right = target.getX() + target.getWidth(), bottom = target.getY() + target.getHeight();
+            if (target.getWidth() > 0 && target.getHeight() > 0 && raw.getX() < right
+                    && raw.getX() + width > target.getX() && raw.getY() < bottom && raw.getY() + height > target.getY()) {
+                for (int edge : new int[] {target.getX() - width, right, target.getX(), right - width}) xs.add(edge);
+                for (int edge : new int[] {target.getY() - height, bottom, target.getY(), bottom - height}) ys.add(edge);
+            }
+        }
+        for (int cx : xs) for (int cy : ys) {
+            Point candidate = clamp(new Point(cx, cy));
+            int distance = Math.abs(candidate.getX() - raw.getX()) + Math.abs(candidate.getY() - raw.getY());
+            if (distance < bestDistance && canPlace(candidate)) {
+                best = candidate;
                 bestDistance = distance;
             }
         }
@@ -367,6 +448,18 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         return 5;
     }
 
+    protected boolean canStartDrag(Point mouse) {
+        return mouse.getY() < y + dragHandleHeight();
+    }
+
+    protected boolean isSnapBypassed() {
+        try {
+            return net.minecraft.client.gui.screens.Screen.hasShiftDown();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     protected void drawPanelBackground(GuiGraphics graphics) {
     }
 
@@ -419,8 +512,44 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     public final void render(GuiGraphics graphics, Point mouse, float layerHeight,
             Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
         if (!visible) return;
+        Rect2i bounds = getBounds();
+        int bx = bounds.getX(), by = bounds.getY(), bw = bounds.getWidth(), bh = bounds.getHeight();
+        if (graphics != null && isDragging()) {
+            graphics.fill(bx - 1, by, bx + bw + 3, by + bh + 4, 0x20000000);
+            graphics.fill(bx, by + 1, bx + bw + 2, by + bh + 3, 0x38000000);
+            if (dropPreviewPosition != null) {
+                int px = dropPreviewPosition.getX(), py = dropPreviewPosition.getY();
+                graphics.fill(px, py, px + bw, py + bh, 0x2663c5ff);
+                drawBorder(graphics, px, py, bw, bh, 0xaa63c5ff);
+            }
+        }
         drawPanelBackground(graphics);
         renderContent(graphics, mouse, layerHeight, renderSlot, renderHighlight);
+        if (graphics != null) {
+            if (bw > 18 && (isDragging() || (!isMoving() && mouse.isIn(bounds) && canStartDrag(mouse)))) {
+                graphics.fill(bx + 9, by + 2, bx + bw - 9, by + 3, 0xff55b6e8);
+                graphics.fill(bx + 9, by + 3, bx + bw - 9, by + 4, 0xffd2f2ff);
+            }
+            if (isDragging() && dropPreviewPosition != null) {
+                drawBorder(graphics, bx, by, bw, bh, 0xccff5555);
+            } else if (isDragging()) {
+                if (snappedEdgeX != 0) {
+                    int edge = snappedEdgeX < 0 ? bx : bx + bw - 1;
+                    graphics.fill(edge, by, edge + 1, by + bh, 0xaa63c5ff);
+                }
+                if (snappedEdgeY != 0) {
+                    int edge = snappedEdgeY < 0 ? by : by + bh - 1;
+                    graphics.fill(bx, edge, bx + bw, edge + 1, 0xaa63c5ff);
+                }
+            }
+        }
+    }
+
+    private static void drawBorder(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+        graphics.fill(x, y, x + width, y + 1, color);
+        graphics.fill(x, y + height - 1, x + width, y + height, color);
+        graphics.fill(x, y, x + 1, y + height, color);
+        graphics.fill(x + width - 1, y, x + width, y + height, color);
     }
 
     /** Render content within the coordinate and depth contract of {@link #render}. */
@@ -455,12 +584,15 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         if (isMoving()) {
             return true;
         }
-        if (button == 0 && mouse.getY() < y + dragHandleHeight()) {
+        if (button == 0 && canStartDrag(mouse)) {
             dragOffset = new Point(mouse.getX() - x, mouse.getY() - y);
             dragStartPosition = new Point(x, y);
             dragExclusionBounds = getBounds();
             movedDuringDrag = false;
-            blockedDuringDrag = false;
+            lastValidDragPosition = new Point(x, y);
+            dropPreviewPosition = null;
+            snappedEdgeX = 0;
+            snappedEdgeY = 0;
             return true;
         }
         return onContentMouseDown(mouse, button);
@@ -474,14 +606,30 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     @Override
     public final boolean onMouseUp(Point mouse, int button) {
         boolean wasDragging = button == 0 && dragOffset != null;
-        TerminalModulePositionStore store = positionStore();
-        if (wasDragging && movedDuringDrag && store != null
-                && (draggedPosition.getX() != dragStartPosition.getX()
-                || draggedPosition.getY() != dragStartPosition.getY())) {
-            store.set(draggedPosition);
-        }
-        if (button == 0) {
+        if (wasDragging) {
+            Point current = new Point(x, y);
+            Point finalTarget = dropPreviewPosition != null ? dropPreviewPosition
+                    : (canPlace(current) ? current : lastValidDragPosition);
             dragOffset = null;
+            dropPreviewPosition = null;
+            snappedEdgeX = 0;
+            snappedEdgeY = 0;
+            boolean changed = finalTarget.getX() != dragStartPosition.getX() || finalTarget.getY() != dragStartPosition.getY();
+            if (movedDuringDrag || changed) draggedPosition = finalTarget;
+            if (finalTarget.getX() != x || finalTarget.getY() != y) {
+                if (animateMovement.getAsBoolean()) {
+                    animationStart = current;
+                    animationTarget = finalTarget;
+                    animationStartedAt = nanoTime.getAsLong();
+                } else {
+                    animationTarget = null;
+                    x = finalTarget.getX();
+                    y = finalTarget.getY();
+                }
+            }
+            TerminalModulePositionStore store = positionStore();
+            if (store != null && movedDuringDrag && changed) store.set(finalTarget);
+            updateBeforeRender();
         }
         boolean handled = onContentMouseUp(mouse, button);
         return wasDragging || handled;
@@ -490,32 +638,26 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     @Override
     public final boolean onMouseDrag(Point mouse, int button) {
         if (button == 0 && dragOffset != null) {
-            Point position = snapPosition(clamp(
-                    new Point(mouse.getX() - dragOffset.getX(), mouse.getY() - dragOffset.getY())));
-            if (canPlace(position)) {
-                updateMovement();
-                boolean changedPosition = position.getX() != x || position.getY() != y;
-                movedDuringDrag |= changedPosition;
-                draggedPosition = position;
-                if (changedPosition && animateMovement.getAsBoolean() && (isMoving() || blockedDuringDrag
-                        || Math.abs(position.getX() - x) > ANIMATED_MOVE_DISTANCE
-                        || Math.abs(position.getY() - y) > ANIMATED_MOVE_DISTANCE)) {
-                    if (animationTarget == null || animationTarget.getX() != position.getX()
-                            || animationTarget.getY() != position.getY()) {
-                        animationStart = new Point(x, y);
-                        animationTarget = position;
-                        animationStartedAt = nanoTime.getAsLong();
-                    }
-                } else {
-                    animationTarget = null;
-                    x = position.getX();
-                    y = position.getY();
-                }
-                blockedDuringDrag = false;
-                updateBeforeRender();
+            Point raw = clamp(new Point(mouse.getX() - dragOffset.getX(), mouse.getY() - dragOffset.getY()));
+            Point candidate = isSnapBypassed() ? clearSnapAxes(raw) : snapPosition(raw);
+            animationTarget = null;
+            if (canPlace(candidate)) {
+                x = candidate.getX();
+                y = candidate.getY();
+                lastValidDragPosition = candidate;
+                draggedPosition = candidate;
+                dropPreviewPosition = null;
+                movedDuringDrag |= x != dragStartPosition.getX() || y != dragStartPosition.getY();
             } else {
-                blockedDuringDrag = true;
+                x = raw.getX();
+                y = raw.getY();
+                snappedEdgeX = 0;
+                snappedEdgeY = 0;
+                dropPreviewPosition = resolveDropPosition(raw);
+                movedDuringDrag |= dropPreviewPosition.getX() != dragStartPosition.getX()
+                        || dropPreviewPosition.getY() != dragStartPosition.getY();
             }
+            updateBeforeRender();
             return true;
         }
         return visible && !isMoving() && onContentMouseDrag(mouse, button);
