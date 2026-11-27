@@ -119,7 +119,7 @@ class TerminalPanelSnappingTest {
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140), toolbar));
         panel.onMouseDown(new Point(2, 2), 0);
         panel.onMouseDrag(new Point(68, 122), 0);
-        assertPosition(panel, 0, 0);
+        assertPosition(panel, 66, 120);
         panel.onMouseDrag(new Point(40, 122), 0);
         assertPosition(panel, 42, 120);
     }
@@ -174,18 +174,18 @@ class TerminalPanelSnappingTest {
         panel.setSnapTargets(List.of(new Rect2i(100, 20, 60, 140)));
         panel.onMouseDown(new Point(-98, 22), 0);
         panel.onMouseDrag(new Point(68, 26), 0);
-        assertTrue(panel.isMoving());
-        assertPosition(panel, -100, 20);
+        assertFalse(panel.isMoving());
+        assertPosition(panel, 72, 20);
+        Rect2i screen = new Rect2i(200, 50, 60, 200);
+        List<Rect2i> zones = new ArrayList<>();
+        panel.addExclusionZones(zones, screen);
+        assertEquals(100, zones.getFirst().getX());
         panel.onMouseUp(Point.ZERO, 0);
         assertEquals(List.of(72, 20), saved.get());
         verify(setting, times(1)).save();
 
-        Rect2i screen = new Rect2i(200, 50, 60, 200);
-        List<Rect2i> zones = new ArrayList<>();
         clock.set(80_000_000L);
         panel.updateBeforeRender();
-        panel.addExclusionZones(zones, screen);
-        assertEquals(100, zones.getFirst().getX());
         clock.set(160_000_000L);
         panel.updateBeforeRender();
         assertPosition(panel, 72, 20);
