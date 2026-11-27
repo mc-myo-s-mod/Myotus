@@ -564,10 +564,11 @@ class ScrollableSlotModuleWidgetTest {
         panel.setPosition(new Point(20, 20));
         assertFalse(panel.onMouseDown(new Point(26, 26), 0));
         assertFalse(panel.isDragging());
-        assertTrue(panel.onMouseDown(new Point(47, 30), 0));
+        assertTrue(panel.onMouseWheel(new Point(47, 30), -1));
         assertFalse(panel.isDragging());
-        panel.onMouseDrag(new Point(47, 50), 0);
-        panel.onMouseUp(new Point(47, 50), 0);
+        panel.updateBeforeRender();
+        assertEquals(-10000, equipment.getFirst().x);
+        assertEquals(26, equipment.get(1).y);
         assertTrue(panel.onMouseDown(new Point(20, 40), 0));
         assertTrue(panel.isDragging());
     }
