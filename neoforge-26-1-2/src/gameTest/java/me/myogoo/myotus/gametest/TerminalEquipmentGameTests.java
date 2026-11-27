@@ -21,6 +21,7 @@ import appeng.util.inv.AppEngInternalInventory;
 import me.myogoo.myotus.init.MyoItems;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.api.terminal.TerminalModuleSlot;
+import me.myogoo.myotus.menu.TerminalModuleContainerManager;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
 import me.myogoo.myotus.menu.TerminalUpgradeSlotFilter;
 import com.mojang.authlib.GameProfile;
@@ -456,6 +457,8 @@ public final class TerminalEquipmentGameTests {
         private final InsertStorage storage = new InsertStorage();
         private final AppEngInternalInventory upgrades = new AppEngInternalInventory(null, 3, 1,
                 TerminalUpgradeSlotFilter.INSTANCE);
+        private final TerminalModuleContainerManager moduleContainers =
+                new TerminalModuleContainerManager(upgrades, () -> {}, () -> false);
         private final IConfigManager config = IConfigManager.builder(() -> {}).build();
 
         private TestHost(Player player) {
@@ -469,6 +472,11 @@ public final class TerminalEquipmentGameTests {
         @Override
         public AppEngInternalInventory myotus$getUpgradeInventory() {
             return upgrades;
+        }
+
+        @Override
+        public TerminalModuleContainerManager myotus$getModuleContainerManager() {
+            return moduleContainers;
         }
 
         @Override
