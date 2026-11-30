@@ -90,11 +90,12 @@ class TerminalModuleSlotsTest {
     void stateIsPerMenuAndCardAndClearedOnClose() throws Exception {
         Fixture first = fixture();
         Fixture second = fixture();
-        Object value = new Object();
+        String value = "module state";
         assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> value));
         assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> new Object()));
         assertSame(value, MyotusAPI.terminalModules().getOrCreateState(first.menu(), card, menu -> new Object()));
-        assertEquals(Optional.of(value), MyotusAPI.terminalModules().getState(first.menu(), card, Object.class));
+        assertEquals(Optional.empty(), MyotusAPI.terminalModules().getState(first.menu(), card, Integer.class));
+        assertEquals(Optional.of(value), MyotusAPI.terminalModules().getState(first.menu(), card, CharSequence.class));
         assertEquals(Optional.of(value), TerminalModuleSlots.getState(first.menu(), card, Object.class));
         assertEquals(Optional.empty(), TerminalModuleSlots.getState(second.menu(), card, Object.class));
         assertThrows(IllegalArgumentException.class,

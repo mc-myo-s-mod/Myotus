@@ -104,7 +104,9 @@ public final class TerminalModuleSlots {
 
     public static <T> Optional<T> getState(MEStorageMenu menu, Item moduleCard, Class<T> type) {
         requireModuleCard(moduleCard);
-        return Optional.ofNullable(Objects.requireNonNull(type, "type").cast(state(menu).moduleStates.get(moduleCard)));
+        Objects.requireNonNull(type, "type");
+        Object value = state(menu).moduleStates.get(moduleCard);
+        return type.isInstance(value) ? Optional.of(type.cast(value)) : Optional.empty();
     }
 
     public static boolean canTakeItemForPickAll(MEStorageMenu menu, Slot slot, ItemStack carried) {

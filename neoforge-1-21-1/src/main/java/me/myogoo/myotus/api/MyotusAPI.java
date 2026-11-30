@@ -338,7 +338,7 @@ public final class MyotusAPI {
             return TerminalModuleSlots.getOrCreateState(menu, moduleCard, factory);
         }
 
-        /** Returns previously created state when it has the requested type. */
+        /** Returns the stored state if it matches the requested type, or empty if absent or incompatible. */
         public <T> Optional<T> getState(MEStorageMenu menu, Item moduleCard, Class<T> type) {
             return TerminalModuleSlots.getState(menu, moduleCard, type);
         }
