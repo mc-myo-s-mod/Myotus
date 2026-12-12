@@ -11,6 +11,7 @@ import appeng.menu.slot.RestrictedInputSlot;
 import appeng.util.inv.AppEngInternalInventory;
 import me.myogoo.myotus.api.ITerminalCard;
 import me.myogoo.myotus.config.MyotusConfig;
+import me.myogoo.myotus.menu.TerminalCloseCallbacks;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.PlayerUpgradeContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHost;
@@ -128,12 +129,17 @@ public abstract class MEStorageMenuMixin extends AEBaseMenu implements TerminalM
                 continue;
             }
 
-            if (!prevStack.isEmpty() && prevStack.getItem() instanceof ITerminalCard oldCard && oldCard.isAvailable()) {
-                oldCard.onTerminalClose(menu, prevStack.copy());
+            if (!prevStack.isEmpty() && prevStack.getItem() instanceof ITerminalCard oldCard) {
+                TerminalCloseCallbacks.closeCard(menu, oldCard, prevStack.copy());
             }
-            if (!nowStack.isEmpty() && nowStack.getItem() instanceof ITerminalCard newCard && newCard.isAvailable()) {
+            if (!nowStack.isEmpty() && nowStack.getItem() instanceof ITerminalCard newCard
+                    && (myotus$terminalClosed || newCard.isAvailable())) {
                 ItemStack before = nowStack.copy();
-                newCard.onTerminalOpen(menu, nowStack);
+                if (myotus$terminalClosed) {
+                    TerminalCloseCallbacks.openBeforeClose(menu, newCard, nowStack);
+                } else {
+                    newCard.onTerminalOpen(menu, nowStack);
+                }
                 myotus$persistCallbackChanges(slot, before);
                 continue;
             }

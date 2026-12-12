@@ -62,6 +62,19 @@ class TerminalCardLifecycleTest {
         verify(fixture.card(), times(1)).onTerminalClose(fixture.menu(), fixture.stack());
     }
 
+    @Test
+    void failedCardCloseDoesNotSkipLaterCardsOrRetryOnRepeatedClose() throws Exception {
+        Fixture broken = fixture(true);
+        Fixture healthy = fixture(true);
+        doReturn(List.of(broken.slot(), healthy.slot())).when(broken.menu()).getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT);
+        doThrow(new IllegalStateException("injected close failure")).when(broken.card())
+                .onTerminalClose(broken.menu(), broken.stack());
+        broken.closeMenu();
+        broken.closeMenu();
+        verify(broken.card()).onTerminalClose(broken.menu(), broken.stack());
+        verify(healthy.card()).onTerminalClose(broken.menu(), healthy.stack());
+    }
+
     private static Fixture fixture(boolean available) throws Exception {
         MEStorageMenu menu = mock(MEStorageMenu.class, CALLS_REAL_METHODS);
         var previous = MEStorageMenu.class.getDeclaredField("myotus$prevUpgradeItems");

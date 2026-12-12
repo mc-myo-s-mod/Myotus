@@ -1,8 +1,7 @@
 package me.myogoo.myotus.mixin.minecraft;
 
 import appeng.menu.me.common.MEStorageMenu;
-import me.myogoo.myotus.api.ITerminalCard;
-import me.myogoo.myotus.menu.MyoSlotSemantics;
+import me.myogoo.myotus.menu.TerminalCloseCallbacks;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
 import me.myogoo.myotus.menu.TerminalModuleLifecycleBridge;
 import me.myogoo.myotus.menu.TerminalModuleMenu;
@@ -39,17 +38,7 @@ public abstract class AbstractContainerMenuMixin {
     void myotus$dispatchUpgradeClose(Player player, CallbackInfo ci) {
         if (player instanceof ServerPlayer && (Object) this instanceof MEStorageMenu menu) {
             if (!((TerminalModuleLifecycleBridge) menu).myotus$prepareTerminalClose()) return;
-            for (Slot slot : menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT)) {
-                ItemStack stack = slot.getItem();
-                if (!stack.isEmpty() && stack.getItem() instanceof ITerminalCard card && card.isAvailable()) {
-                    ItemStack before = stack.copy();
-                    card.onTerminalClose(menu, stack);
-                    ItemStack current = slot.getItem();
-                    if (!ItemStack.matches(before, current)) {
-                        slot.set(current);
-                    }
-                }
-            }
+            TerminalCloseCallbacks.closeInstalledCards(menu);
             TerminalModuleSlots.onMenuClose(menu);
         } else if ((Object) this instanceof MEStorageMenu menu) {
             ((TerminalModuleMenu) menu).myotus$clearModuleContainerManager();

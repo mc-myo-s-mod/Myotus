@@ -129,7 +129,7 @@ public final class TerminalModuleSlots {
         if (state.closed) return;
         state.closed = true;
         try {
-            registrations().forEach(entry -> entry.provider().onMenuClose(menu));
+            registrations().forEach(entry -> TerminalCloseCallbacks.closeProvider(menu, entry.card(), entry.provider()));
         } finally {
             state.moduleStates.clear();
             state.containers = null;

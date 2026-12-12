@@ -107,7 +107,7 @@ class TerminalModuleSlotsTest {
     }
 
     @Test
-    void providerCloseRunsOnceWhileStateIsStillAvailable() throws Exception {
+    void failedProviderDoesNotPreventOtherProvidersFromClosingExactlyOnceWithState() throws Exception {
         Fixture fixture = fixture();
         Object value = new Object();
         TerminalModuleSlots.getOrCreateState(fixture.menu(), card, menu -> value);
@@ -119,9 +119,13 @@ class TerminalModuleSlotsTest {
         var registration = Class.forName(TerminalModuleSlots.class.getName() + "$Registration")
                 .getDeclaredConstructor(Item.class, SlotSemantic.class, ITerminalModuleProvider.class);
         registration.setAccessible(true);
-        frozenRegistrations.set(null, List.of(registration.newInstance(card, MODULE, provider)));
+        ITerminalModuleProvider broken = mock(ITerminalModuleProvider.class);
+        doThrow(new IllegalStateException("injected close failure")).when(broken).onMenuClose(fixture.menu());
+        frozenRegistrations.set(null, List.of(registration.newInstance(mock(Item.class), MODULE, broken),
+                registration.newInstance(card, MODULE, provider)));
         TerminalModuleSlots.onMenuClose(fixture.menu());
         TerminalModuleSlots.onMenuClose(fixture.menu());
+        verify(broken, times(1)).onMenuClose(fixture.menu());
         verify(provider, times(1)).onMenuClose(fixture.menu());
         assertEquals(Optional.empty(), TerminalModuleSlots.getState(fixture.menu(), card, Object.class));
     }

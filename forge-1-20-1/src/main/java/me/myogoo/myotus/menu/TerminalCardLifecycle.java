@@ -51,12 +51,17 @@ public final class TerminalCardLifecycle {
                 state.prevUpgradeItems.put(slot, nowStack.copy());
                 continue;
             }
-            if (!prevStack.isEmpty() && prevStack.getItem() instanceof ITerminalCard oldCard && oldCard.isAvailable()) {
-                oldCard.onTerminalClose(menu, prevStack.copy());
+            if (!prevStack.isEmpty() && prevStack.getItem() instanceof ITerminalCard oldCard) {
+                TerminalCloseCallbacks.closeCard(menu, oldCard, prevStack.copy());
             }
-            if (!nowStack.isEmpty() && nowStack.getItem() instanceof ITerminalCard newCard && newCard.isAvailable()) {
+            if (!nowStack.isEmpty() && nowStack.getItem() instanceof ITerminalCard newCard
+                    && (state.closed || newCard.isAvailable())) {
                 ItemStack before = nowStack.copy();
-                newCard.onTerminalOpen(menu, nowStack);
+                if (state.closed) {
+                    TerminalCloseCallbacks.openBeforeClose(menu, newCard, nowStack);
+                } else {
+                    newCard.onTerminalOpen(menu, nowStack);
+                }
                 persistCallbackChanges(state, slot, before);
                 continue;
             }
@@ -79,17 +84,7 @@ public final class TerminalCardLifecycle {
         if (!prepareTerminalClose(menu, state)) {
             return;
         }
-        for (Slot slot : menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT)) {
-            ItemStack stack = slot.getItem();
-            if (!stack.isEmpty() && stack.getItem() instanceof ITerminalCard card && card.isAvailable()) {
-                ItemStack before = stack.copy();
-                card.onTerminalClose(menu, stack);
-                ItemStack current = slot.getItem();
-                if (!ItemStack.matches(before, current)) {
-                    slot.set(current);
-                }
-            }
-        }
+        TerminalCloseCallbacks.closeInstalledCards(menu);
         TerminalModuleSlots.onMenuClose(menu);
     }
 
