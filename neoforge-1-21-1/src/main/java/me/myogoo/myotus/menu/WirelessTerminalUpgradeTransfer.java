@@ -54,10 +54,10 @@ public final class WirelessTerminalUpgradeTransfer {
         result.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
     }
 
-    static void migrate(ServerPlayer player, ItemStack stack, String destinationKey,
+    static boolean migrate(ServerPlayer player, ItemStack stack, String destinationKey,
             AppEngInternalInventory destination, int visibleSlots) {
         CompoundTag data = customData(stack);
-        if (!data.hasUUID(TerminalUpgradeStorageKey.STACK_UUID_TAG)) return;
+        if (!data.hasUUID(TerminalUpgradeStorageKey.STACK_UUID_TAG)) return false;
         var playerInventory = new PlayerInternalInventory(player.getInventory());
         boolean pending = transfer(player.getPersistentData(), destinationKey, sources(data),
                 data.getUUID(TerminalUpgradeStorageKey.STACK_UUID_TAG).toString(), destination, visibleSlots,
@@ -65,6 +65,7 @@ public final class WirelessTerminalUpgradeTransfer {
                 playerInventory::addItems,
                 () -> destination.writeToNBT(player.getPersistentData(), destinationKey, player.registryAccess()));
         if (pending) player.sendSystemMessage(Component.translatable("message.myotus.terminal_upgrades_pending"));
+        return pending;
     }
 
     static boolean transfer(CompoundTag persistentData, String destinationKey, Set<String> sources,

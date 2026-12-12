@@ -41,6 +41,7 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
     private final ServerPlayer player;
     private final String storageKey;
     private final TerminalModuleContainerManager moduleContainers;
+    private boolean wirelessMigrationPending;
     private static final Map<ServerPlayer, Map<String, WeakReference<PlayerUpgradeContainer>>> OPEN = new WeakHashMap<>();
 
     public static PlayerUpgradeContainer shared(ServerPlayer player, ITerminalHost host) {
@@ -51,6 +52,8 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
         if (result == null) {
             result = new PlayerUpgradeContainer(player, key, host);
             byKey.put(key, new WeakReference<>(result));
+        } else if (result.wirelessMigrationPending) {
+            result.retryWirelessMigration(host);
         }
         return result;
     }
@@ -108,14 +111,29 @@ public class PlayerUpgradeContainer extends AppEngInternalInventory implements I
             readFromNBT(player.getPersistentData(), storageKey, player.registryAccess());
         }
 
-        if (host instanceof ItemMenuHost<?> itemHost && TerminalUpgradeStorageKey.isWut(itemHost.getItemStack())) {
-            WirelessTerminalUpgradeTransfer.migrate(player, itemHost.getItemStack(), storageKey, this,
-                    Math.min(MyotusConfig.SERVER.terminalUpgradeSlots.get(), SIZE));
-        }
+        migrateWirelessUpgrades(host);
 
         moduleContainers.syncWithInventory();
 
         setHost(this); // 로드 완료 후 호스트 등록 → 이후 변경 시 자동 저장
+    }
+
+    private void retryWirelessMigration(ITerminalHost host) {
+        // The transfer saves the destination itself. Defer module listeners until source keys have been updated.
+        setHost(null);
+        try {
+            migrateWirelessUpgrades(host);
+        } finally {
+            setHost(this);
+        }
+        moduleContainers.syncWithInventory();
+    }
+
+    private void migrateWirelessUpgrades(ITerminalHost host) {
+        if (host instanceof ItemMenuHost<?> itemHost && TerminalUpgradeStorageKey.isWut(itemHost.getItemStack())) {
+            wirelessMigrationPending = WirelessTerminalUpgradeTransfer.migrate(player, itemHost.getItemStack(),
+                    storageKey, this, Math.min(MyotusConfig.SERVER.terminalUpgradeSlots.get(), SIZE));
+        }
     }
 
     @Override

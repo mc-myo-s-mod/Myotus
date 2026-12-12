@@ -85,7 +85,11 @@ public final class MyoExperienceGameTests {
         return List.of(new TestFunction("defaultBatch",
                 "myoexperiencegametests.wirelessrecipespreservebothinputsacrossupgradeandrepeatedopen",
                 "myotus:empty", 20, 0L, true,
-                MyoExperienceGameTests::wirelessRecipesPreserveBothInputsAcrossUpgradeAndRepeatedOpen));
+                MyoExperienceGameTests::wirelessRecipesPreserveBothInputsAcrossUpgradeAndRepeatedOpen),
+                new TestFunction("defaultBatch",
+                        "myoexperiencegametests.wirelessreopenretriespendingmigrationwithcachedinventory",
+                        "myotus:empty", 20, 0L, true,
+                        MyoExperienceGameTests::wirelessReopenRetriesPendingMigrationWithCachedInventory));
     }
 
     public static void wirelessRecipesPreserveBothInputsAcrossUpgradeAndRepeatedOpen(GameTestHelper helper) {
@@ -131,6 +135,45 @@ public final class MyoExperienceGameTests {
         assertEquals(helper, afterMigration, player.getPersistentData(), "Reopening must not reimport sources");
         assertEquals(helper, 2, player.getInventory().countItem(MyoItems.MYOTUS_UPGRADE_CARD.get()),
                 "Reopening must not return duplicate cards again");
+        helper.succeed();
+    }
+
+    private static void wirelessReopenRetriesPendingMigrationWithCachedInventory(GameTestHelper helper) {
+        var player = makeServerPlayer(helper);
+        var inventory = player.getInventory();
+        var card = MyoItems.MYOTUS_UPGRADE_CARD.get();
+        ItemStack crafting = wirelessItem(helper, "ae2:wireless_crafting_terminal");
+        ItemStack encoding = wirelessItem(helper, "ae2wtlib:wireless_pattern_encoding_terminal");
+        String craftingKey = TerminalUpgradeStorageKey.of(new TestTerminalHost(player, crafting));
+        String encodingKey = TerminalUpgradeStorageKey.of(new TestTerminalHost(player, encoding));
+        for (String key : List.of(craftingKey, encodingKey)) {
+            new PlayerUpgradeContainer(player, key).setItemDirect(0, new ItemStack(card));
+        }
+        for (int slot = 0; slot < Inventory.INVENTORY_SIZE; slot++) {
+            inventory.setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        }
+
+        ItemStack combined = assembleWireless(helper, crafting, encoding);
+        var firstHost = new TestTerminalHost(player, combined);
+        var first = new MEStorageMenu(MEStorageMenu.TYPE, 1, inventory, firstHost);
+        var cached = PlayerUpgradeContainer.shared(player, firstHost);
+        var data = player.getPersistentData();
+        assertTrue(helper, cached.getStackInSlot(0).is(card), "The combined terminal must keep one card installed");
+        assertTrue(helper, data.contains(craftingKey) != data.contains(encodingKey),
+                "The duplicate must remain in exactly one source while the player's inventory is full");
+        first.removed(player);
+        assertEquals(helper, 0, inventory.countItem(card), "No duplicate can be returned until space is available");
+
+        inventory.setItem(9, ItemStack.EMPTY);
+        var reopenedHost = new TestTerminalHost(player, combined);
+        var reopened = new MEStorageMenu(MEStorageMenu.TYPE, 2, inventory, reopenedHost);
+        assertEquals(helper, 1, inventory.countItem(card), "Reopening the cached terminal must return the pending card");
+        assertTrue(helper, !data.contains(craftingKey) && !data.contains(encodingKey),
+                "Successfully returned cards must be removed from the source storage");
+        assertTrue(helper, PlayerUpgradeContainer.shared(player, reopenedHost) == cached,
+                "The successful retry must reuse the original container");
+        assertEquals(helper, 1, inventory.countItem(card), "A later retrieval must not return the same card twice");
+        reopened.removed(player);
         helper.succeed();
     }
 
