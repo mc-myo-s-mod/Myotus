@@ -15,6 +15,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import me.myogoo.myotus.api.annotation.mods.AE2WTLib;
 import me.myogoo.myotus.client.KeyBindings;
+import me.myogoo.myotus.client.TerminalModuleLayout;
 import me.myogoo.myotus.client.TerminalModuleWidgets;
 import me.myogoo.myotus.client.TerminalModuleScreen;
 import me.myogoo.myotus.api.client.AbstractTerminalModuleWidget;
@@ -41,7 +42,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Mixin(value = AEBaseScreen.class, remap = false)
@@ -264,45 +264,12 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         }
         var inventorySlots = menu.getSlots(SlotSemantics.PLAYER_INVENTORY);
         int inventoryY = inventorySlots.isEmpty() ? imageHeight - 84 : inventorySlots.getFirst().y;
-        int totalWidth = panels.stream().mapToInt(panel -> panel.getBounds().getWidth() + 2).sum() - 2;
-        boolean vertical = totalWidth > leftPos - 24;
-        int groupWidth = vertical ? panels.stream().mapToInt(panel -> panel.getBounds().getWidth()).max().orElse(0)
-                : totalWidth;
-        int groupHeight = vertical ? panels.stream().mapToInt(panel -> panel.getBounds().getHeight() + 2).sum() - 2
-                : panels.stream().mapToInt(panel -> panel.getBounds().getHeight()).max().orElse(0);
-        int moduleX = -24 - groupWidth;
-        int moduleY = Math.clamp(inventoryY - 6, -topPos, Math.max(-topPos, height - topPos - groupHeight));
-        Rect2i viewport = new Rect2i(-leftPos, -topPos, width, height);
-        Rect2i terminal = new Rect2i(0, 0, imageWidth, imageHeight);
         var obstacles = List.of("verticalToolbar", "upgrades", "scrollingUpgrades", "upgradeScrollbar", "toolbox",
                         TerminalUpgradePanel.WIDGET_ID).stream()
-                .map(composites::get).filter(widget -> widget != null && widget.isVisible()).toList();
-        for (var panel : panels) {
-            panel.layout(new Point(moduleX, moduleY), viewport, candidate ->
-                    !myotus$overlaps(candidate, terminal) && obstacles.stream()
-                            .noneMatch(other -> myotus$overlaps(candidate, other.getBounds())));
-            if (vertical) {
-                moduleY += panel.getBounds().getHeight() + 2;
-            } else {
-                moduleX += panel.getBounds().getWidth() + 2;
-            }
-        }
-        // Take peer bounds only after every panel has its current layout, including after a resize.
-        for (var panel : panels) {
-            var targets = new ArrayList<Rect2i>();
-            targets.add(terminal);
-            obstacles.forEach(obstacle -> targets.add(obstacle.getBounds()));
-            panels.stream().filter(other -> other != panel && other.isVisible())
-                    .forEach(other -> targets.add(other.getBounds()));
-            panel.setSnapTargets(targets);
-        }
-    }
-
-    @Unique
-    private static boolean myotus$overlaps(Rect2i first, Rect2i second) {
-        return second.getWidth() > 0 && second.getHeight() > 0
-                && first.getX() < second.getX() + second.getWidth() && first.getX() + first.getWidth() > second.getX()
-                && first.getY() < second.getY() + second.getHeight() && first.getY() + first.getHeight() > second.getY();
+                .map(composites::get).filter(widget -> widget != null && widget.isVisible())
+                .map(widget -> widget.getBounds()).toList();
+        TerminalModuleLayout.layout(panels, new Rect2i(-leftPos, -topPos, width, height),
+                new Rect2i(0, 0, imageWidth, imageHeight), inventoryY, obstacles);
     }
 
     @Unique

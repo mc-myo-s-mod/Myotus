@@ -10,6 +10,7 @@ import appeng.client.Point;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
+import me.myogoo.myotus.client.TerminalModuleLayout;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.inventory.Slot;
@@ -26,6 +27,77 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AbstractTerminalModuleWidgetTest {
+    @Test
+    void tenModulesFitOnBothSidesWithoutCoveringTheTerminalOrEachOther() {
+        var viewport = new Rect2i(-382, -135, 960, 540);
+        var terminal = new Rect2i(0, 0, 176, 269);
+        var obstacles = List.of(new Rect2i(-18, 0, 18, 185), new Rect2i(173, 0, 65, 100));
+        var panels = List.of(panel(28, 100), panel(112, 86), panel(104, 56), panel(122, 116),
+                panel(122, 94), panel(134, 54), panel(112, 74), panel(134, 138), panel(134, 142), panel(122, 138));
+
+        TerminalModuleLayout.layout(panels, viewport, terminal, 185, obstacles);
+
+        var placed = new ArrayList<Rect2i>();
+        for (var panel : panels) {
+            var bounds = panel.getBounds();
+            assertTrue(panel.isVisible(), "hidden panel " + placed.size());
+            assertTrue(viewport.contains(bounds.getX(), bounds.getY()));
+            assertTrue(viewport.contains(bounds.getX() + bounds.getWidth() - 1, bounds.getY() + bounds.getHeight() - 1));
+            assertSeparated(bounds, terminal, 0);
+            obstacles.forEach(obstacle -> assertSeparated(bounds, obstacle, 0));
+            placed.forEach(other -> assertSeparated(bounds, other, 2));
+            placed.add(bounds);
+        }
+        assertTrue(placed.stream().anyMatch(r -> r.getX() + r.getWidth() <= terminal.getX()));
+        assertTrue(placed.stream().anyMatch(r -> r.getX() >= terminal.getX() + terminal.getWidth()));
+    }
+
+    @Test
+    void crowdedColumnStaggersHeadersWhenTheOtherSideIsBlocked() {
+        var panels = List.of(panel(70, 80), panel(70, 80), panel(70, 80));
+        var viewport = new Rect2i(-100, 0, 330, 160);
+        var terminal = new Rect2i(0, 0, 176, 160);
+        TerminalModuleLayout.layout(panels, viewport, terminal, 80, List.of(new Rect2i(176, 0, 54, 100)));
+
+        for (int i = 0; i < panels.size(); i++) {
+            var panel = panels.get(i);
+            assertTrue(panel.isVisible());
+            assertEquals(-94, panel.getBounds().getX());
+            assertEquals(i * 40, panel.getBounds().getY());
+        }
+    }
+
+    @Test
+    void smallGroupKeepsInventoryRowAndHonorsSavedPositionsAfterResize() {
+        var terminal = new Rect2i(0, 0, 176, 269);
+        var viewport = new Rect2i(-382, -135, 960, 540);
+        var first = panel(40, 30);
+        var store = mockPositionStore(null);
+        var second = new Probe(60, 30, store, false, new AtomicLong());
+        var panels = List.of(first, second);
+        TerminalModuleLayout.layout(panels, viewport, terminal, 185, List.of());
+        assertEquals(-126, first.getBounds().getX());
+        assertEquals(-84, second.getBounds().getX());
+        assertEquals(179, first.getBounds().getY());
+        assertEquals(179, second.getBounds().getY());
+
+        when(store.get()).thenReturn(Optional.of(new Point(220, 50)));
+        TerminalModuleLayout.layout(panels, new Rect2i(-220, -50, 640, 360), terminal, 185, List.of());
+        assertEquals(220, second.getBounds().getX());
+        assertEquals(50, second.getBounds().getY());
+        verify(store, never()).set(any());
+    }
+
+    private static Probe panel(int width, int height) {
+        return new Probe(width, height, null, false, new AtomicLong());
+    }
+
+    private static void assertSeparated(Rect2i a, Rect2i b, int gap) {
+        assertTrue(a.getX() + a.getWidth() + gap <= b.getX() || b.getX() + b.getWidth() + gap <= a.getX()
+                || a.getY() + a.getHeight() + gap <= b.getY() || b.getY() + b.getHeight() + gap <= a.getY(),
+                () -> "Expected gap of at least " + gap + " between " + a + " and " + b);
+    }
+
     @Test
     void blockedDropGlidesAndSettlesAtNearestEdgeWithFrozenExclusion() {
         var clock = new AtomicLong();
