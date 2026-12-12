@@ -151,9 +151,10 @@ and the legacy `@MyoCommand`, `@MyoExecute`, `@MyoArgument`, `@MyoAlias`, and
 and `SSCPermission`, with `me.myogoo.ssec.api.command.permission.PermissionLevel`.
 Register argument adapters through `me.myogoo.ssec.command.CommandRegistrar`.
 
-Source builds need a sibling `SSECLib` checkout at `commands-v1.0.0` containing the three command-library
-modules. Use `-PssecRoot=/path/to/SSECLib` when it is elsewhere. The shipped Myotus
-JAR embeds the matching library, so players do not install SSEC separately.
+Source builds resolve `me.myogoo:ssec-commands-<mc>:<mc>+0.1` from Maven Central.
+Forge 1.20.1 uses the Mojang-mapped `dev` classifier for development and embeds the SRG main JAR.
+Players do not install SSEC separately.
+The embedded dependency still accepts `1.0.0` so older mods bundling the same command API can load alongside Myotus.
 
 On 1.21.1, existing `ITerminalUpgradeCard` implementations and `terminalUpgrades()` calls remain supported with their original signatures and behavior. New integrations should use `ITerminalCard` and `terminalCards()`. The legacy declarations use `@Deprecated(forRemoval = true)` to signal removal in a future version. No removal version is set, and their implementations remain available in this version. The replacement card API and module slots are not ported to 1.20.1 or 26.1.2.
 

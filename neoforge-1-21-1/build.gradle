@@ -144,8 +144,8 @@ dependencies {
     compileOnly 'maven.modrinth:inventory-profiles-next:vjuNnHLv' // IPN 2.2.5
     compileOnly 'maven.modrinth:libipn:BGe4KMlE' // libIPN 6.6.3
 
-    api('me.myogoo:ssec-commands-1.21.1:1.0.0')
-    jarJar('me.myogoo:ssec-commands-1.21.1:1.0.0') { version { strictly '[1.0.0,2.0.0)'; prefer '1.0.0' } }
+    api('me.myogoo:ssec-commands-1.21.1:1.21.1+0.1')
+    jarJar('me.myogoo:ssec-commands-1.21.1:1.21.1+0.1') { version { strictly '[1.0.0,1.21.1+1.0)'; prefer '1.21.1+0.1' } }
 
     implementation "org.appliedenergistics:appliedenergistics2:${AE2_version}"
 

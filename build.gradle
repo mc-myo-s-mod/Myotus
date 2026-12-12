@@ -29,6 +29,10 @@ allprojects {
     repositories {
         mavenLocal()
         mavenCentral()
+        exclusiveContent {
+            forRepository { mavenCentral { name = 'SsecCentral' } }
+            filter { includeModuleByRegex 'me\\.myogoo', 'ssec-commands-.*' }
+        }
         maven {
             name = 'ModMaven'
             url = "https://modmaven.dev"
