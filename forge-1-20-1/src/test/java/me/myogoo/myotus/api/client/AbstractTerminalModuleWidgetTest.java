@@ -2,6 +2,7 @@ package me.myogoo.myotus.api.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -12,13 +13,13 @@ import appeng.menu.me.common.MEStorageMenu;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.inventory.Slot;
-import net.minecraftforge.common.ForgeConfigSpec;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -61,7 +62,7 @@ class AbstractTerminalModuleWidgetTest {
 
     @Test
     void layoutMovementAndResizeDoNotPersistTemporaryPositions() {
-        var savedPosition = mockConfigValue(List.of(350, 80));
+        var savedPosition = mockPositionStore(new Point(350, 80));
         var widget = new Probe(40, 30, savedPosition, false, new AtomicLong());
 
         widget.layout(Point.ZERO, new Rect2i(0, 0, 400, 120), bounds -> true);
@@ -71,13 +72,12 @@ class AbstractTerminalModuleWidgetTest {
         assertEquals(300, widget.getBounds().getX());
         widget.setPosition(new Point(100, 20));
 
-        verify(savedPosition, never()).set(org.mockito.ArgumentMatchers.anyList());
-        verify(savedPosition, never()).save();
+        verify(savedPosition, never()).set(any());
     }
 
     @Test
     void unplaceableResizeCancelsDragWithoutSaving() {
-        var savedPosition = mockConfigValue(List.of(10, 20));
+        var savedPosition = mockPositionStore(new Point(10, 20));
         var widget = new Probe(40, 30, savedPosition, true, new AtomicLong());
         widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds -> true);
         assertTrue(widget.onMouseDown(new Point(12, 22), 0));
@@ -87,8 +87,7 @@ class AbstractTerminalModuleWidgetTest {
         assertFalse(widget.isDragging());
         assertFalse(widget.isVisible());
         widget.onMouseUp(Point.ZERO, 0);
-        verify(savedPosition, never()).set(org.mockito.ArgumentMatchers.anyList());
-        verify(savedPosition, never()).save();
+        verify(savedPosition, never()).set(any());
     }
 
     @Test
@@ -155,7 +154,7 @@ class AbstractTerminalModuleWidgetTest {
         when(menu.getSlots(semantic)).thenReturn(List.of(activeSlot, inactiveSlot));
 
         var widget = new AbstractSlotTerminalModuleWidget(menu, semantic, 40, 40,
-                (TerminalModulePositionStore) null, () -> false, System::nanoTime, () -> false) {
+                null, () -> false, System::nanoTime, () -> false) {
             @Override
             protected void updateSlotPositions() {
                 getSlots().get(0).x = getX() + 6;
@@ -184,11 +183,27 @@ class AbstractTerminalModuleWidgetTest {
         assertEquals(-10000, activeSlot.y);
     }
 
-    @SuppressWarnings("unchecked")
-    private static ForgeConfigSpec.ConfigValue<List<Integer>> mockConfigValue(List<Integer> value) {
-        var configValue = mock(ForgeConfigSpec.ConfigValue.class);
-        when(configValue.get()).thenReturn(value);
-        return configValue;
+    @Test
+    void explicitPositionStoreTakesPrecedenceOverCardDefault() {
+        var cardStore = mockPositionStore(new Point(10, 20));
+        var viewport = new Rect2i(0, 0, 300, 150);
+        var widget = new Probe(40, 30, null, false, new AtomicLong());
+        widget.bindDefaultPositionStore(cardStore);
+        widget.layout(Point.ZERO, viewport, bounds -> true);
+        assertEquals(10, widget.getBounds().getX());
+        assertEquals(20, widget.getBounds().getY());
+
+        var custom = new Probe(40, 30, mockPositionStore(new Point(60, 40)), false, new AtomicLong());
+        custom.bindDefaultPositionStore(cardStore);
+        custom.layout(Point.ZERO, viewport, bounds -> true);
+        assertEquals(60, custom.getBounds().getX());
+        assertEquals(40, custom.getBounds().getY());
+    }
+
+    private static TerminalModulePositionStore mockPositionStore(Point value) {
+        var store = mock(TerminalModulePositionStore.class);
+        when(store.get()).thenReturn(Optional.ofNullable(value));
+        return store;
     }
 
     private static final class Probe extends AbstractTerminalModuleWidget {
@@ -196,7 +211,7 @@ class AbstractTerminalModuleWidgetTest {
         private final AtomicInteger contentDowns = new AtomicInteger();
         private boolean initialized = true;
 
-        private Probe(int width, int height, ForgeConfigSpec.ConfigValue<List<Integer>> savedPosition,
+        private Probe(int width, int height, TerminalModulePositionStore savedPosition,
                 boolean animate, AtomicLong clock) {
             super(width, height, savedPosition, () -> animate, clock::get, () -> false);
         }

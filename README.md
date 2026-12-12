@@ -132,9 +132,9 @@ boolean payable = plan.canPay(); // true: 30 player + 40 fluid + 5 Applied Exper
 | `MyotusAPI.integrations()` | Query registered and active `@MyoMod` integrations |
 | `MyotusAPI.configTabs()` | Register client-only `MyoConfigTab` definitions |
 | `MyotusAPI.creativeTabs()` | Register item/stack suppliers for the shared creative tab |
-| `MyotusAPI.terminalCards()` / `ITerminalCard` | 1.21.1 card queries and server-side menu callbacks |
-| `MyotusAPI.terminalUpgrades()` / `ITerminalUpgradeCard` | Retained legacy API; deprecated on 1.21.1, still active on 1.20.1 and 26.1.2 |
-| `MyotusAPI.terminalModules()` / `MyotusAPI.Client.registerTerminalModule` | 1.21.1-only permanent module slots, client widgets, and recipe-transfer targets |
+| `MyotusAPI.terminalCards()` / `ITerminalCard` | Card queries and server-side menu callbacks |
+| `MyotusAPI.terminalUpgrades()` / `ITerminalUpgradeCard` | Deprecated upgrade-card API; retained on all three versions |
+| `MyotusAPI.terminalModules()` / `MyotusAPI.Client.registerTerminalModule` | Permanent module slots, client widgets, and recipe-transfer targets |
 | `MyotusAPI.experience()` / `api.experience` | XP math, pure plans, powered ME extraction, and server-side payment |
 | `me.myogoo.ssec.api.command` / `CommandRegistrar` | SSEC command declarations and argument adapters |
 | `api.recipe` / `api.datagen` | Table recipe adapters and loader-specific resource conditions |
@@ -156,7 +156,13 @@ Forge 1.20.1 uses the Mojang-mapped `dev` classifier for development and embeds 
 Players do not install SSEC separately.
 The embedded dependency still accepts `1.0.0` so older mods bundling the same command API can load alongside Myotus.
 
-On 1.21.1, existing `ITerminalUpgradeCard` implementations and `terminalUpgrades()` calls remain supported with their original signatures and behavior. New integrations should use `ITerminalCard` and `terminalCards()`. The legacy declarations use `@Deprecated(forRemoval = true)` to signal removal in a future version. No removal version is set, and their implementations remain available in this version. The replacement card API and module slots are not ported to 1.20.1 or 26.1.2.
+**Terminal module addons (all three versions):** Replace `MyotusAPI.Client.terminalModulePanel(menu, semantic)`
+with `MyotusAPI.Client.scrollableSlotPanel(menu, semantic)` and recompile. The two-argument factory uses the
+card's built-in position store. If your widget previously took a Forge/NeoForge `ConfigValue`, pass a
+`TerminalModulePositionStore` backed by that same config value to retain the player's saved panel position.
+
+This does not remove the general upgrade-card API: `ITerminalUpgradeCard` and `terminalUpgrades()` remain
+available. New card integrations should use `ITerminalCard` and `terminalCards()`.
 
 ## Compile against a local build
 

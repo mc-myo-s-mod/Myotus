@@ -15,7 +15,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -34,7 +33,7 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
     private final Scrollbar scrollbar = new Scrollbar(Scrollbar.SMALL);
 
     public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic) {
-        this(menu, semantic, (TerminalModulePositionStore) null);
+        this(menu, semantic, null);
     }
 
     public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic,
@@ -48,33 +47,6 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
             LongSupplier nanoTime, BooleanSupplier snapMovement) {
         super(menu, semantic, COLUMN_WIDTH, PADDING * 2 + VISIBLE_ROWS * SLOT_SIZE,
                 positionStore, animateMovement, nanoTime, snapMovement);
-        scrollbar.setCaptureMouseWheel(false);
-        configureScrollbar();
-    }
-
-    /** @deprecated Use {@link #ScrollableSlotModuleWidget(MEStorageMenu, SlotSemantic, TerminalModulePositionStore)}. */
-    @Deprecated(forRemoval = true)
-    public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic,
-            @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition) {
-        this(menu, semantic, savedPosition, MyotusConfig.CLIENT.animatePanelMovement::get, System::nanoTime,
-                MyotusConfig.CLIENT.snapPanelMovement::get);
-    }
-
-    /** @deprecated Test/legacy bridge; prefer {@link TerminalModulePositionStore}. */
-    @Deprecated(forRemoval = true)
-    public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic,
-            @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition, BooleanSupplier animateMovement,
-            LongSupplier nanoTime) {
-        this(menu, semantic, savedPosition, animateMovement, nanoTime, () -> false);
-    }
-
-    /** @deprecated Test/legacy bridge; prefer {@link TerminalModulePositionStore}. */
-    @Deprecated(forRemoval = true)
-    public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic,
-            @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition, BooleanSupplier animateMovement,
-            LongSupplier nanoTime, BooleanSupplier snapMovement) {
-        super(menu, semantic, COLUMN_WIDTH, PADDING * 2 + VISIBLE_ROWS * SLOT_SIZE,
-                savedPosition, animateMovement, nanoTime, snapMovement);
         scrollbar.setCaptureMouseWheel(false);
         configureScrollbar();
     }

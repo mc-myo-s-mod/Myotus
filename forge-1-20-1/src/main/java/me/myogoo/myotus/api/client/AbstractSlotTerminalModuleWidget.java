@@ -11,7 +11,6 @@ import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.config.MyotusClientConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.inventory.Slot;
-import net.minecraftforge.common.ForgeConfigSpec;
 import org.jetbrains.annotations.Nullable;
 
 /** Shared native-slot ownership, visibility and layered rendering for terminal modules. */
@@ -19,7 +18,7 @@ public abstract class AbstractSlotTerminalModuleWidget extends AbstractTerminalM
     private final List<Slot> slots;
 
     protected AbstractSlotTerminalModuleWidget(MEStorageMenu menu, SlotSemantic semantic, int width, int height) {
-        this(menu, semantic, width, height, (TerminalModulePositionStore) null);
+        this(menu, semantic, width, height, null);
     }
 
     protected AbstractSlotTerminalModuleWidget(MEStorageMenu menu, SlotSemantic semantic, int width, int height,
@@ -33,14 +32,6 @@ public abstract class AbstractSlotTerminalModuleWidget extends AbstractTerminalM
         super(width, height, store, animate == null ? () -> MyotusClientConfig.CLIENT.animatePanelMovement.get() : animate,
                 nanoTime == null ? System::nanoTime : nanoTime,
                 snap == null ? () -> MyotusClientConfig.CLIENT.snapPanelMovement.get() : snap);
-        slots = List.copyOf(menu.getSlots(semantic));
-    }
-
-    @Deprecated
-    protected AbstractSlotTerminalModuleWidget(MEStorageMenu menu, SlotSemantic semantic, int width, int height,
-            @Nullable ForgeConfigSpec.ConfigValue<List<Integer>> savedPosition, BooleanSupplier animate,
-            LongSupplier nanoTime, BooleanSupplier snap) {
-        super(width, height, savedPosition, animate, nanoTime, snap);
         slots = List.copyOf(menu.getSlots(semantic));
     }
 

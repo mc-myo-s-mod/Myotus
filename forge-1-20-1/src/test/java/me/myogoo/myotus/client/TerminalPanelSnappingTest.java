@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
@@ -16,16 +15,13 @@ import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
-import net.minecraftforge.common.ForgeConfigSpec;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -160,7 +156,7 @@ class TerminalPanelSnappingTest {
     void shiftBypassesSnapping() {
         AtomicBoolean bypass = new AtomicBoolean(true);
         ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu(5), MODULE,
-                (TerminalModulePositionStore) null, () -> false, System::nanoTime, () -> true) {
+                null, () -> false, System::nanoTime, () -> true) {
             @Override protected boolean isSnapBypassed() { return bypass.get(); }
         };
         panel.setSnapTargets(List.of(new Rect2i(100, 100, 60, 140)));
@@ -173,15 +169,11 @@ class TerminalPanelSnappingTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void snappedTargetIsSavedAndExclusionStaysFrozenUntilAnimationFinishes() {
         AtomicLong clock = new AtomicLong();
-        var saved = new AtomicReference<List<Integer>>(List.of());
-        ForgeConfigSpec.ConfigValue<List<Integer>> setting = mock(ForgeConfigSpec.ConfigValue.class);
-        when(setting.get()).thenAnswer(invocation -> saved.get());
-        doAnswer(invocation -> { saved.set(invocation.getArgument(0)); return null; }).when(setting).set(anyList());
+        var store = mock(TerminalModulePositionStore.class);
         MEStorageMenu menu = menu(5);
-        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, MODULE, setting,
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, MODULE, store,
                 () -> true, clock::get, () -> true);
         panel.setPosition(new Point(-100, 20));
         panel.setSnapTargets(List.of(new Rect2i(100, 20, 60, 140)));
@@ -190,12 +182,14 @@ class TerminalPanelSnappingTest {
         assertPosition(panel, 72, 20);
         assertFalse(panel.isMoving());
         panel.onMouseUp(Point.ZERO, 0);
-        assertEquals(List.of(72, 20), saved.get());
-        verify(setting, times(1)).save();
+        var snapped = ArgumentCaptor.forClass(Point.class);
+        verify(store).set(snapped.capture());
+        assertEquals(72, snapped.getValue().getX());
+        assertEquals(20, snapped.getValue().getY());
     }
 
     private static ScrollableSlotModuleWidget panel(int slotCount, BooleanSupplier snapping) {
-        return new ScrollableSlotModuleWidget(menu(slotCount), MODULE, (TerminalModulePositionStore) null,
+        return new ScrollableSlotModuleWidget(menu(slotCount), MODULE, null,
                 () -> false, System::nanoTime, snapping);
     }
 

@@ -1,11 +1,12 @@
 package me.myogoo.myotus.client;
 
 import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
+import me.myogoo.myotus.api.client.TerminalModulePositionStore;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.IntStream;
 
@@ -16,19 +17,19 @@ import appeng.menu.SlotSemantics;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.anyList;
-import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -42,7 +43,7 @@ class ScrollableSlotModuleWidgetTest {
         var clock = new AtomicLong();
         var menu = mock(MEStorageMenu.class);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(grid);
-        var panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, () -> true, clock::get) {
+        var panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, () -> true, clock::get, () -> false) {
             private final Object initialized = new Object();
             @Override public Rect2i getBounds() {
                 var bounds = super.getBounds();
@@ -258,20 +259,14 @@ class ScrollableSlotModuleWidgetTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
-    void positionSavesOnlyAtDragEndAndRestoresAcrossPanelsResizeAndReset() {
-        var preferred = new AtomicReference<List<Integer>>(List.of());
-        ModConfigSpec.ConfigValue<List<Integer>> setting = mock(ModConfigSpec.ConfigValue.class);
-        when(setting.get()).thenAnswer(invocation -> preferred.get());
-        doAnswer(invocation -> {
-            preferred.set(invocation.getArgument(0));
-            return null;
-        }).when(setting).set(anyList());
+    void positionSavesOnlyAtDragEndAndRestoresAcrossPanelsResizeAndReset(@TempDir Path directory) {
+        var positions = new TerminalModulePositions(directory.resolve("positions.json"));
+        var store = spy(positions.positionStoreFor(Identifier.fromNamespaceAndPath("test", "module")));
         MEStorageMenu menu = mock(MEStorageMenu.class);
         List<Slot> equipment = slots(5);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(equipment);
-        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
-                () -> false, System::nanoTime);
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, store,
+                () -> false, System::nanoTime, () -> false);
         Rect2i viewport = new Rect2i(0, 0, 400, 250);
         Point automatic = new Point(20, 20);
         panel.layout(automatic, viewport, bounds -> true);
@@ -280,20 +275,20 @@ class ScrollableSlotModuleWidgetTest {
         assertTrue(panel.onMouseDown(new Point(22, 22), 0));
         panel.layout(new Point(40, 20), viewport, bounds -> true);
         panel.onMouseUp(Point.ZERO, 0);
-        verify(setting, never()).save();
+        verify(store, never()).set(any());
         panel.layout(automatic, viewport, bounds -> true);
 
         assertTrue(panel.onMouseDown(new Point(22, 22), 0));
         assertTrue(panel.onMouseDrag(new Point(202, 82), 0));
         panel.layout(automatic, viewport, bounds -> true);
-        verify(setting, never()).set(anyList());
-        verify(setting, never()).save();
+        verify(store, never()).set(any());
         assertTrue(panel.onMouseUp(Point.ZERO, 0));
-        assertEquals(List.of(200, 80), preferred.get());
-        verify(setting, times(1)).save();
+        assertEquals(200, store.get().orElseThrow().getX());
+        assertEquals(80, store.get().orElseThrow().getY());
+        verify(store).set(any());
 
-        ScrollableSlotModuleWidget reopened = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
-                () -> false, System::nanoTime);
+        ScrollableSlotModuleWidget reopened = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, store,
+                () -> false, System::nanoTime, () -> false);
         reopened.layout(automatic, viewport, bounds -> true);
         assertEquals(200, reopened.getBounds().getX());
         assertEquals(80, reopened.getBounds().getY());
@@ -301,7 +296,8 @@ class ScrollableSlotModuleWidgetTest {
         reopened.layout(automatic, new Rect2i(0, 0, 100, 150), bounds -> true);
         assertEquals(72, reopened.getBounds().getX());
         assertEquals(50, reopened.getBounds().getY());
-        assertEquals(List.of(200, 80), preferred.get());
+        assertEquals(200, store.get().orElseThrow().getX());
+        assertEquals(80, store.get().orElseThrow().getY());
         reopened.layout(automatic, viewport, bounds -> true);
         assertEquals(200, reopened.getBounds().getX());
         assertEquals(80, reopened.getBounds().getY());
@@ -309,9 +305,9 @@ class ScrollableSlotModuleWidgetTest {
         assertEquals(20, reopened.getBounds().getX());
         reopened.layout(automatic, viewport, bounds -> true);
         assertEquals(200, reopened.getBounds().getX());
-        verify(setting, times(1)).save();
+        verify(store).set(any());
 
-        setting.set(List.of());
+        positions.resetPositions();
         // Both already-created screens consult the cleared preference on their next layout.
         panel.layout(new Point(40, 30), viewport, bounds -> true);
         reopened.layout(automatic, viewport, bounds -> true);
@@ -319,7 +315,7 @@ class ScrollableSlotModuleWidgetTest {
         assertEquals(30, panel.getBounds().getY());
         assertEquals(20, reopened.getBounds().getX());
         assertEquals(20, reopened.getBounds().getY());
-        verify(setting, times(1)).save();
+        verify(store).set(any());
     }
 
     @Test
@@ -410,21 +406,19 @@ class ScrollableSlotModuleWidgetTest {
     }
 
     @Test
-    @SuppressWarnings("unchecked")
     void releaseSavesOnlyValidTargetAndResetCancelsInFlightMovement() {
         AtomicLong clock = new AtomicLong();
-        ModConfigSpec.ConfigValue<List<Integer>> setting = mock(ModConfigSpec.ConfigValue.class);
-        when(setting.get()).thenReturn(List.of());
+        var store = mock(TerminalModulePositionStore.class);
         MEStorageMenu menu = mock(MEStorageMenu.class);
         List<Slot> equipment = slots(5);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(equipment);
-        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, setting,
-                () -> true, clock::get);
+        ScrollableSlotModuleWidget panel = new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, store,
+                () -> true, clock::get, () -> false);
         panel.layout(new Point(20, 20), new Rect2i(0, 0, 400, 200), bounds -> bounds.getX() < 50);
         panel.onMouseDown(new Point(22, 22), 0);
         panel.onMouseDrag(new Point(102, 22), 0);
         panel.onMouseUp(Point.ZERO, 0);
-        verify(setting, never()).save();
+        verify(store, never()).set(any());
         assertTrue(panel.isMoving());
         clock.set(160_000_000L);
         panel.updateBeforeRender();
@@ -588,7 +582,7 @@ class ScrollableSlotModuleWidgetTest {
     private static ScrollableSlotModuleWidget animatedPanel(List<Slot> slots, BooleanSupplier enabled, AtomicLong clock) {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         when(menu.getSlots(FIVE_SLOT_MODULE)).thenReturn(slots);
-        return new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, enabled, clock::get);
+        return new ScrollableSlotModuleWidget(menu, FIVE_SLOT_MODULE, null, enabled, clock::get, () -> false);
     }
 
     private static void assertPositionAndSlots(ScrollableSlotModuleWidget panel, List<Slot> slots, int x, int y) {
@@ -611,6 +605,6 @@ class ScrollableSlotModuleWidgetTest {
     private static ScrollableSlotModuleWidget panel(SlotSemantic semantic, List<Slot> slots) {
         MEStorageMenu menu = mock(MEStorageMenu.class);
         when(menu.getSlots(semantic)).thenReturn(slots);
-        return new ScrollableSlotModuleWidget(menu, semantic, null, () -> false, System::nanoTime);
+        return new ScrollableSlotModuleWidget(menu, semantic, null, () -> false, System::nanoTime, () -> false);
     }
 }

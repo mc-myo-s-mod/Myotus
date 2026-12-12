@@ -18,7 +18,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.Slot;
-import net.neoforged.neoforge.common.ModConfigSpec;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -32,9 +31,8 @@ import org.jetbrains.annotations.ApiStatus;
  * {@link #populateScreen} belong to the whole screen and do not inherit module movement, layering or input
  * occlusion. Ordinary {@link ICompositeWidget} registrations remain supported independently.</p>
  *
- * <p>Position storage accepts an empty list for automatic placement or two integers for x/y.
- * Register addon-owned storage with
- * {@link me.myogoo.myotus.api.MyotusAPI.Client#registerTerminalModulePosition} to include it in position resets.</p>
+ * <p>Without an explicit {@link TerminalModulePositionStore}, a registered widget uses its card's
+ * position store. An empty position selects automatic placement.</p>
  *
  * @since 19.2.1-SNAPSHOT (NeoForge 1.21.1)
  */
@@ -44,8 +42,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private static final int SNAP_DISTANCE = 6;
     private static final Blitter PANEL_FRAME = Blitter.texture("guis/extra_panels.png", 128, 128);
 
-    private final ModConfigSpec.ConfigValue<List<Integer>> savedPosition;
-    private final TerminalModulePositionStore explicitPositionStore;
+    private final @Nullable TerminalModulePositionStore explicitPositionStore;
     private @Nullable TerminalModulePositionStore defaultPositionStore;
     private final BooleanSupplier animateMovement;
     private final BooleanSupplier snapMovement;
@@ -72,7 +69,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private boolean visible = true;
 
     protected AbstractTerminalModuleWidget(int width, int height) {
-        this(width, height, (@Nullable TerminalModulePositionStore) null);
+        this(width, height, null);
     }
 
     protected AbstractTerminalModuleWidget(int width, int height,
@@ -83,28 +80,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     protected AbstractTerminalModuleWidget(int width, int height, BooleanSupplier animateMovement,
             LongSupplier nanoTime, BooleanSupplier snapMovement) {
-        this(width, height, (@Nullable TerminalModulePositionStore) null, animateMovement, nanoTime, snapMovement);
-    }
-
-    @Deprecated
-    protected AbstractTerminalModuleWidget(int width, int height,
-            @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition) {
-        this(width, height, savedPosition, MyotusConfig.CLIENT.animatePanelMovement::get, System::nanoTime,
-                MyotusConfig.CLIENT.snapPanelMovement::get);
-    }
-
-    @Deprecated
-    protected AbstractTerminalModuleWidget(int width, int height,
-            @Nullable ModConfigSpec.ConfigValue<List<Integer>> savedPosition, BooleanSupplier animateMovement,
-            LongSupplier nanoTime, BooleanSupplier snapMovement) {
-        checkSize(width, height);
-        this.width = width;
-        this.height = height;
-        this.savedPosition = savedPosition;
-        this.explicitPositionStore = null;
-        this.animateMovement = Objects.requireNonNull(animateMovement, "animateMovement");
-        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
-        this.snapMovement = Objects.requireNonNull(snapMovement, "snapMovement");
+        this(width, height, null, animateMovement, nanoTime, snapMovement);
     }
 
     protected AbstractTerminalModuleWidget(int width, int height,
@@ -113,7 +89,6 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         checkSize(width, height);
         this.width = width;
         this.height = height;
-        this.savedPosition = null;
         this.explicitPositionStore = savedPosition;
         this.animateMovement = Objects.requireNonNull(animateMovement, "animateMovement");
         this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
@@ -122,22 +97,11 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     @ApiStatus.Internal
     public final void bindDefaultPositionStore(TerminalModulePositionStore store) {
-        if (explicitPositionStore == null && savedPosition == null) defaultPositionStore = Objects.requireNonNull(store);
+        if (explicitPositionStore == null) defaultPositionStore = Objects.requireNonNull(store);
     }
 
     private @Nullable TerminalModulePositionStore positionStore() {
-        if (explicitPositionStore != null) return explicitPositionStore;
-        if (savedPosition != null) return new TerminalModulePositionStore() {
-            public java.util.Optional<Point> get() {
-                List<Integer> value = savedPosition.get();
-                return value.size() < 2 ? java.util.Optional.empty() : java.util.Optional.of(new Point(value.get(0), value.get(1)));
-            }
-            public void set(@Nullable Point position) {
-                savedPosition.set(position == null ? List.of() : List.of(position.getX(), position.getY()));
-                savedPosition.save();
-            }
-        };
-        return defaultPositionStore;
+        return explicitPositionStore != null ? explicitPositionStore : defaultPositionStore;
     }
 
     private static void checkSize(int width, int height) {

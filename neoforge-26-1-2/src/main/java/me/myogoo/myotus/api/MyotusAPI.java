@@ -740,19 +740,6 @@ public final class MyotusAPI {
             return new ScrollableSlotModuleWidget(menu, semantic, Objects.requireNonNull(positionStore, "positionStore"));
         }
 
-        /** @deprecated Use {@link #scrollableSlotPanel(MEStorageMenu, SlotSemantic)}. */
-        @Deprecated(forRemoval = true)
-        public static ICompositeWidget terminalModulePanel(MEStorageMenu menu, SlotSemantic semantic) {
-            return scrollableSlotPanel(menu, semantic);
-        }
-
-        /** @deprecated Use {@link #scrollableSlotPanel(MEStorageMenu, SlotSemantic, TerminalModulePositionStore)}. */
-        @Deprecated(forRemoval = true)
-        public static ICompositeWidget terminalModulePanel(MEStorageMenu menu, SlotSemantic semantic,
-                ModConfigSpec.ConfigValue<List<Integer>> savedPosition) {
-            return new ScrollableSlotModuleWidget(menu, semantic, Objects.requireNonNull(savedPosition, "savedPosition"));
-        }
-
         public static final class Widgets {
             private Widgets() {
             }
