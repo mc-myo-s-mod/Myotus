@@ -83,7 +83,7 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         TerminalModuleSlots.initialize(storageMenu);
 
         WidgetStyle panelStyle = new WidgetStyle();
-        panelStyle.setRight(-3);
+        panelStyle.setRight(-2);
         ((ScreenStyleAccessor) (Object) style).myotus$getWidgets()
                 .put(TerminalUpgradePanel.WIDGET_ID, panelStyle);
         myotus$floatingSubScreen = new TerminalUpgradePanel(storageMenu, imageWidth, false);
@@ -238,18 +238,18 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         }
 
         var composites = ((WidgetContainerAccessor) widgets).myotus$getCompositeWidgets();
-        int panelX = imageWidth - 3;
-        var upgrades = composites.get("upgrades");
-        var scrollingUpgrades = composites.get("scrollingUpgrades");
-        if (upgrades != null && upgrades.isVisible()) {
-            var bounds = upgrades.getBounds();
-            panelX = bounds.getX() + bounds.getWidth();
+        // 1.20.1 renders View Cells as a native panel, including when Myotus is closed.
+        int rightEdge = imageWidth;
+        int panelHeight = myotus$floatingSubScreen.getBounds().getHeight();
+        for (var id : List.of("viewCells", "upgrades", "scrollingUpgrades", "upgradeScrollbar", "toolbox")) {
+            var widget = composites.get(id);
+            if (widget == null || !widget.isVisible()) continue;
+            var bounds = widget.getBounds();
+            if (bounds.getY() < panelHeight && bounds.getY() + bounds.getHeight() > 0) {
+                rightEdge = Math.max(rightEdge, bounds.getX() + bounds.getWidth());
+            }
         }
-        if (scrollingUpgrades != null && scrollingUpgrades.isVisible()) {
-            var bounds = scrollingUpgrades.getBounds();
-            panelX = bounds.getX() + bounds.getWidth();
-        }
-        myotus$floatingSubScreen.setPosition(new Point(panelX, 0));
+        myotus$floatingSubScreen.setPosition(new Point(rightEdge + 2, 0));
         var panels = composites.values().stream().filter(AbstractTerminalModuleWidget.class::isInstance)
                 .map(AbstractTerminalModuleWidget.class::cast).toList();
         if (panels.isEmpty()) {
@@ -257,7 +257,7 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         }
         var inventorySlots = menu.getSlots(SlotSemantics.PLAYER_INVENTORY);
         int inventoryY = inventorySlots.isEmpty() ? imageHeight - 84 : inventorySlots.get(0).y;
-        var obstacles = List.of("verticalToolbar", "upgrades", "scrollingUpgrades", "upgradeScrollbar", "toolbox",
+        var obstacles = List.of("verticalToolbar", "viewCells", "upgrades", "scrollingUpgrades", "upgradeScrollbar", "toolbox",
                         TerminalUpgradePanel.WIDGET_ID).stream()
                 .map(composites::get).filter(widget -> widget != null && widget.isVisible())
                 .map(widget -> widget.getBounds()).toList();

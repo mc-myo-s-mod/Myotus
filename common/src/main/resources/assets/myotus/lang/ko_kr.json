@@ -10,7 +10,7 @@
   "gui.myotus.checkbox.tab.sorting": "탭을 활성 상태 기준으로 정렬",
   "gui.myotus.checkbox.show_upgrade_panel_button": "업그레이드 패널 버튼 표시",
   "gui.myotus.checkbox.show_view_cell_slots": "View Cell 슬롯 표시",
-  "gui.myotus.checkbox.show_view_cell_slots.only": "1.21.1 전용",
+  "gui.myotus.checkbox.show_view_cell_slots.only": "(AE2에서 관리)",
   "gui.myotus.keybinding.listening": "키 입력 대기 중... 취소하려면 ESC를 누르세요.",
   "key.myotus.open.terminal_setting": "터미널 설정 화면 열기",
   "key.myotus.toggle.upgrade_terminal_panel": "업그레이드 터미널 패널 전환",

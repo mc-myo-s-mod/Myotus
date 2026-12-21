@@ -18,8 +18,8 @@ Myotus는 AE2 `터미널 설정`에 간단한 설정을 할 수 있는 탭을 �
 
 <Translate key="gui.myotus.checkbox.show_upgrade_panel_button" bold="true" />는 터미널 툴바에 Myotus 터미널 업그레이드 패널을 여는 버튼을 표시할지 정합니다.
 
-<Translate key="gui.myotus.checkbox.show_view_cell_slots.only" bold="true" />는 터미널 업그레이드 패널에 AE2 View Cell 슬롯용 두 번째 열을 표시할지 정합니다. 이
-옵션은 Minecraft 1.21.1에서 동작합니다. Minecraft 1.20.1에서는 비활성화된 상태로 표시되며 1.21.1 전용으로 안내됩니다.
+Minecraft 1.21.1과 26.1.2에서는 <Translate key="gui.myotus.checkbox.show_view_cell_slots" bold="true" /> 설정으로 터미널 업그레이드 패널의 두 번째 열에 AE2 View Cell 슬롯을 표시하거나 숨길 수 있습니다.
+Minecraft 1.20.1에서는 AE2가 View Cell 슬롯을 직접 관리하므로 이 설정이 비활성화됩니다.
 
 
 ## 키 설정

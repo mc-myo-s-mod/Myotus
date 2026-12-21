@@ -31,7 +31,7 @@ public class MyotusClientConfig {
                     .comment("Whether to show the upgrade panel toggle button in the terminal left toolbar.")
                     .define("showUpgradePanelButton", true);
             this.showViewCellSlots = builder
-                    .comment("Whether terminals should expose view cell slots.")
+                    .comment("Legacy setting, ignored on 1.20.1. AE2 manages its own View Cell slots.")
                     .define("showViewCellSlots", true);
             builder.pop();
 

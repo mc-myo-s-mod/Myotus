@@ -10,7 +10,7 @@
   "gui.myotus.checkbox.tab.sorting": "Sort tabs by activity",
   "gui.myotus.checkbox.show_upgrade_panel_button": "Show upgrade panel button",
   "gui.myotus.checkbox.show_view_cell_slots": "Show view cell slots",
-  "gui.myotus.checkbox.show_view_cell_slots.only": "(Only 1.21.1)",
+  "gui.myotus.checkbox.show_view_cell_slots.only": "(managed by AE2)",
   "gui.myotus.keybinding.listening": "Listening for keybinding... Press ESC to cancel.",
   "key.myotus.open.terminal_setting": "Open Terminal Setting Screen",
   "key.myotus.toggle.upgrade_terminal_panel": "Toggle Upgrade Terminal Panel",

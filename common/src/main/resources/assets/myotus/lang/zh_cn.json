@@ -10,7 +10,7 @@
   "gui.myotus.checkbox.tab.sorting": "按活跃程度为标签页排序",
   "gui.myotus.checkbox.show_upgrade_panel_button": "显示升级面板按钮",
   "gui.myotus.checkbox.show_view_cell_slots": "展示显示元件槽位",
-  "gui.myotus.checkbox.show_view_cell_slots.only": "（仅限1.21.1）",
+  "gui.myotus.checkbox.show_view_cell_slots.only": "（由 AE2 管理）",
   "gui.myotus.keybinding.listening": "等待按键中……按下ESC以取消。",
   "key.myotus.open.terminal_setting": "打开终端设置界面",
   "key.myotus.toggle.upgrade_terminal_panel": "打开/关闭终端升级面板",

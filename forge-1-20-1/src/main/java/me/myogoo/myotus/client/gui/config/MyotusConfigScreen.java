@@ -12,15 +12,16 @@ import me.myogoo.myotus.config.MyotusClientConfig;
 
 public class MyotusConfigScreen implements MyoConfigTabScreen {
     private AECheckbox showUpgradePanelButtonCheckbox;
-    private AECheckbox showViewCellSlotCheckbox;
     private AECheckbox animatePanelMovementCheckbox;
     private AECheckbox snapPanelMovementCheckbox;
     @Override
     public void buildTab(WidgetContainer widgets, AEBaseScreen<?> screen) {
         showUpgradePanelButtonCheckbox = widgets.addCheckbox("show_upgrade_panel_button",
                 Component.translatable(TranslateKey.GUI.SHOW_UPGRADE_PANEL_BUTTON.key()), this::save);
-        showViewCellSlotCheckbox = widgets.addCheckbox("show_view_cell_button",
-                Component.translatable(TranslateKey.GUI.SHOW_VIEW_CELL_SLOT.key()), this::save);
+        var viewCells = widgets.addCheckbox("show_view_cell_button",
+                Component.translatable(TranslateKey.GUI.SHOW_VIEW_CELL_SLOT.key()).append(" ")
+                        .append(Component.translatable(TranslateKey.GUI.SHOW_VIEW_CELL_SLOT_ONLY.key())), () -> {});
+        viewCells.active = false;
         widgets.add("key:open_terminal_setting", new KeyBindingButton(
                 Component.translatable(TranslateKey.KEY.OPEN_TERMINAL_SETTING.key()), keys -> {
         }));
@@ -41,9 +42,6 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
         if (showUpgradePanelButtonCheckbox != null) {
             showUpgradePanelButtonCheckbox.setSelected(MyotusClientConfig.CLIENT.showUpgradePanelButton.get());
         }
-        if (showViewCellSlotCheckbox != null) {
-            showViewCellSlotCheckbox.setSelected(MyotusClientConfig.CLIENT.showViewCellSlots.get());
-        }
         if (animatePanelMovementCheckbox != null) {
             animatePanelMovementCheckbox.setSelected(MyotusClientConfig.CLIENT.animatePanelMovement.get());
         }
@@ -55,9 +53,6 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
     protected void save() {
         if (showUpgradePanelButtonCheckbox != null) {
             MyotusClientConfig.CLIENT.showUpgradePanelButton.set(showUpgradePanelButtonCheckbox.isSelected());
-        }
-        if (showViewCellSlotCheckbox != null) {
-            MyotusClientConfig.CLIENT.showViewCellSlots.set(showViewCellSlotCheckbox.isSelected());
         }
         if (animatePanelMovementCheckbox != null) {
             MyotusClientConfig.CLIENT.animatePanelMovement.set(animatePanelMovementCheckbox.isSelected());
