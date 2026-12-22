@@ -159,7 +159,6 @@ configure(modProjects) {
         from commonResourcesSourceDir
         if (project.name == 'forge-1-20-1') {
             exclude 'data/myotus/loot_table/**'
-            exclude 'assets/myotus/textures/gui/sprites/terminal_upgrade_scroll_handle.png'
         } else {
             exclude 'data/myotus/loot_tables/**'
         }

@@ -51,6 +51,10 @@ public final class TerminalModuleSlots {
         if (state.containers != null) state.containers.syncWithInventory();
     }
 
+    static boolean isClosed(MEStorageMenu menu) {
+        return state(menu).closed;
+    }
+
     public static TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
         Objects.requireNonNull(menu, "menu");
         Objects.requireNonNull(moduleCard, "moduleCard");
@@ -60,29 +64,48 @@ public final class TerminalModuleSlots {
         return Objects.requireNonNull(state.containers, "module container manager").getOrCreate(moduleCard, size);
     }
 
+    public static void register(Item card) {
+        register(new Registration(card, null, null));
+    }
+
     public static void register(Item card, SlotSemantic semantic, ITerminalModuleProvider provider) {
-        Objects.requireNonNull(card, "card");
-        Objects.requireNonNull(semantic, "semantic");
-        Objects.requireNonNull(provider, "provider");
-        if (!(card instanceof ITerminalModuleCard)) {
-            throw new IllegalArgumentException("Slot providers require an ITerminalModuleCard item");
-        }
+        register(new Registration(card, Objects.requireNonNull(semantic, "semantic"),
+                Objects.requireNonNull(provider, "provider")));
+    }
+
+    private static void register(Registration definition) {
+        Item card = definition.card();
+        requireModuleCard(card);
         if (BuiltInRegistries.ITEM.getResourceKey(card).isEmpty()) {
-            throw new IllegalArgumentException("Register module slots after their item has been registered");
+            throw new IllegalArgumentException("Register the module after its item has been registered");
         }
         if (frozenRegistrations != null) {
             throw new IllegalStateException("Register terminal modules before the first terminal opens");
         }
-        if (REGISTRATIONS.containsKey(card)
-                || REGISTRATIONS.values().stream().anyMatch(entry -> entry.semantic().equals(semantic))) {
-            throw new IllegalArgumentException("Terminal module card or slot semantic is already registered");
+        if (REGISTRATIONS.containsKey(card)) {
+            throw new IllegalArgumentException("Terminal module already registered: " + BuiltInRegistries.ITEM.getKey(card));
         }
-        REGISTRATIONS.put(card, new Registration(card, semantic, provider));
+        if (definition.semantic() != null && REGISTRATIONS.values().stream()
+                .anyMatch(entry -> definition.semantic().equals(entry.semantic()))) {
+            throw new IllegalArgumentException("Duplicate terminal module slot semantic: " + definition.semantic());
+        }
+        REGISTRATIONS.put(card, definition);
+    }
+
+    /** Empty means a registered panel without native slots, never a missing common registration. */
+    public static Optional<SlotSemantic> registeredSemantic(Item card) {
+        requireModuleCard(card);
+        Registration definition = REGISTRATIONS.get(card);
+        if (definition == null) {
+            throw new IllegalStateException("Register the terminal module in common setup first: " + card);
+        }
+        return Optional.ofNullable(definition.semantic());
     }
 
     private static List<Registration> registrations() {
         if (frozenRegistrations == null) {
             return REGISTRATIONS.values().stream()
+                    .filter(entry -> entry.provider() != null)
                     .sorted(Comparator.comparing(entry -> Objects.requireNonNull(
                             BuiltInRegistries.ITEM.getKey(entry.card()), "registered module item id").toString()))
                     .toList();
@@ -97,19 +120,24 @@ public final class TerminalModuleSlots {
     private static void requireModuleCard(Item card) {
         Objects.requireNonNull(card, "moduleCard");
         if (!(card instanceof ITerminalModuleCard)) {
-            throw new IllegalArgumentException("State requires an ITerminalModuleCard item");
+            throw new IllegalArgumentException("Expected an ITerminalModuleCard item");
         }
     }
 
-    public static <T> T getOrCreateState(MEStorageMenu menu, Item moduleCard, Function<MEStorageMenu, T> factory) {
+    public static <T> T getOrCreateState(MEStorageMenu menu, Item moduleCard, Class<T> type,
+            Function<MEStorageMenu, ? extends T> factory) {
         requireModuleCard(moduleCard);
+        Objects.requireNonNull(type, "type");
         Objects.requireNonNull(factory, "factory");
         State state = state(menu);
         if (state.closed) throw new IllegalStateException("Menu is closed");
-        @SuppressWarnings("unchecked")
-        T result = (T) state.moduleStates.computeIfAbsent(moduleCard,
-                ignored -> Objects.requireNonNull(factory.apply(menu), "module state"));
-        return result;
+        Object value = state.moduleStates.computeIfAbsent(moduleCard,
+                ignored -> type.cast(Objects.requireNonNull(factory.apply(menu), "module state")));
+        if (!type.isInstance(value)) {
+            throw new IllegalStateException("Module " + moduleCard + " already has state " + value.getClass().getName()
+                    + "; requested " + type.getName());
+        }
+        return type.cast(value);
     }
 
     public static <T> Optional<T> getState(MEStorageMenu menu, Item moduleCard, Class<T> type) {

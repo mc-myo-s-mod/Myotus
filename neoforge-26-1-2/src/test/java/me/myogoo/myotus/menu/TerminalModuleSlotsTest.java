@@ -91,9 +91,14 @@ class TerminalModuleSlotsTest {
         Fixture first = fixture();
         Fixture second = fixture();
         String value = "module state";
-        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> value));
-        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> new Object()));
-        assertSame(value, MyotusAPI.terminalModules().getOrCreateState(first.menu(), card, menu -> new Object()));
+        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, String.class, menu -> value));
+        assertSame(value, TerminalModuleSlots.getOrCreateState(first.menu(), card, String.class, menu -> fail()));
+        var modules = MyotusAPI.terminalModules();
+        assertSame(value, modules.getOrCreateState(first.menu(), card, CharSequence.class, menu -> fail()));
+        var mismatch = assertThrows(IllegalStateException.class,
+                () -> modules.getOrCreateState(first.menu(), card, Integer.class, menu -> fail()));
+        assertTrue(mismatch.getMessage().contains("java.lang.String"));
+        assertTrue(mismatch.getMessage().contains("java.lang.Integer"));
         assertEquals(Optional.empty(), MyotusAPI.terminalModules().getState(first.menu(), card, Integer.class));
         assertEquals(Optional.of(value), MyotusAPI.terminalModules().getState(first.menu(), card, CharSequence.class));
         assertEquals(Optional.of(value), TerminalModuleSlots.getState(first.menu(), card, Object.class));
@@ -103,14 +108,14 @@ class TerminalModuleSlotsTest {
         TerminalModuleSlots.onMenuClose(first.menu());
         assertEquals(Optional.empty(), TerminalModuleSlots.getState(first.menu(), card, Object.class));
         assertThrows(IllegalStateException.class,
-                () -> TerminalModuleSlots.getOrCreateState(first.menu(), card, menu -> new Object()));
+                () -> TerminalModuleSlots.getOrCreateState(first.menu(), card, Object.class, menu -> new Object()));
     }
 
     @Test
     void failedProviderDoesNotPreventOtherProvidersFromClosingExactlyOnceWithState() throws Exception {
         Fixture fixture = fixture();
         Object value = new Object();
-        TerminalModuleSlots.getOrCreateState(fixture.menu(), card, menu -> value);
+        TerminalModuleSlots.getOrCreateState(fixture.menu(), card, Object.class, menu -> value);
         ITerminalModuleProvider provider = mock(ITerminalModuleProvider.class);
         doAnswer(call -> {
             assertEquals(Optional.of(value), TerminalModuleSlots.getState(fixture.menu(), card, Object.class));

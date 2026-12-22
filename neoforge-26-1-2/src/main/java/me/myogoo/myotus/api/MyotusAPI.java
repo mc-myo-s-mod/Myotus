@@ -11,6 +11,7 @@ import appeng.menu.SlotSemantic;
 import appeng.menu.me.common.MEStorageMenu;
 import com.mojang.blaze3d.platform.InputConstants;
 import me.myogoo.myotus.api.client.ITerminalModuleRecipeTransfer;
+import me.myogoo.myotus.api.client.TerminalModuleContext;
 import me.myogoo.myotus.api.client.ScrollableSlotModuleWidget;
 import me.myogoo.myotus.api.client.TerminalModulePositionStore;
 import me.myogoo.myotus.api.experience.ExperienceMath;
@@ -24,6 +25,7 @@ import me.myogoo.myotus.client.TerminalModuleWidgets;
 import me.myogoo.myotus.client.gui.widgets.KeyBindingButton;
 import me.myogoo.myotus.config.MyotusConfig;
 import me.myogoo.myotus.dto.MyoModDto;
+import me.myogoo.myotus.menu.TerminalCardAccess;
 import me.myogoo.myotus.menu.TerminalModuleSlots;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
@@ -263,6 +265,25 @@ public final class MyotusAPI {
     public static final class TerminalCardsApi {
         private TerminalCardsApi() {}
 
+        /** Detached snapshot of the active, available card, independent of panel visibility. */
+        public Optional<ItemStack> installedCard(MEStorageMenu menu, Item card) {
+            return TerminalCardAccess.installedCard(menu, card);
+        }
+
+        /** Checks the live server menu, player and slot locks. Never grants permission for a later edit. */
+        public boolean canEditInstalledCard(MEStorageMenu menu, Item card) {
+            return TerminalCardAccess.canEditInstalledCard(menu, card);
+        }
+
+        /**
+         * Edits a detached copy on the server, then rechecks ownership, locks and the original stack.
+         * Returns false for a stale or unauthorized edit or changes to item/count. An accepted no-op
+         * returns true without writing. Exceptions from the editor propagate before any commit.
+         */
+        public boolean updateInstalledCard(MEStorageMenu menu, Item card, Consumer<ItemStack> edit) {
+            return TerminalCardAccess.updateInstalledCard(menu, card, edit);
+        }
+
         public List<ItemStack> installedCards(MEStorageMenu menu) {
             return TerminalUpgradeHelper.getInstalledUpgrades(Objects.requireNonNull(menu, "menu"));
         }
@@ -309,6 +330,11 @@ public final class MyotusAPI {
     public static final class TerminalModulesApi {
         private TerminalModulesApi() {}
 
+        /** Register a panel-only module in common setup. It contributes no packet slots. */
+        public void register(Item moduleCard) {
+            TerminalModuleSlots.register(moduleCard);
+        }
+
         /** Returns the persistent container for this module card on the terminal host. */
         public TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
             return TerminalModuleSlots.getOrCreateContainer(menu, moduleCard, size);
@@ -324,7 +350,7 @@ public final class MyotusAPI {
          * @throws IllegalArgumentException for invalid or duplicate registrations
          * @throws IllegalStateException if terminal slot initialization has already begun
          */
-        public void registerSlots(Item moduleCard, SlotSemantic semantic, ITerminalModuleProvider provider) {
+        public void register(Item moduleCard, SlotSemantic semantic, ITerminalModuleProvider provider) {
             TerminalModuleSlots.register(moduleCard, semantic, provider);
         }
 
@@ -334,9 +360,10 @@ public final class MyotusAPI {
                     Objects.requireNonNull(moduleCard, "moduleCard"));
         }
 
-        /** Returns this card's state for the open menu, creating it on first access. */
-        public <T> T getOrCreateState(MEStorageMenu menu, Item moduleCard, Function<MEStorageMenu, T> factory) {
-            return TerminalModuleSlots.getOrCreateState(menu, moduleCard, factory);
+        /** One state per menu and card. An incompatible second request fails before running its factory. */
+        public <T> T getOrCreateState(MEStorageMenu menu, Item moduleCard, Class<T> type,
+                Function<MEStorageMenu, ? extends T> factory) {
+            return TerminalModuleSlots.getOrCreateState(menu, moduleCard, type, factory);
         }
 
         /** Returns the stored state if it matches the requested type, or empty if absent or incompatible. */
@@ -673,12 +700,12 @@ public final class MyotusAPI {
         }
 
         /**
-         * Adds a GUI widget to a terminal card. Register once on the client thread,
-         * for example in client setup's {@code enqueueWork}, after items have been registered.
+         * Adds a GUI widget after the matching common-side module registration. Register once
+         * in client setup's {@code enqueueWork}. Slotless panels use the same factory contract.
          *
          * <p>The factory is called while the card is installed in any {@link AEBaseScreen} whose menu
          * extends {@link MEStorageMenu}, excluding temporary {@code AESubScreen} settings screens.
-         * It receives a defensive initial stack snapshot and must return
+         * Its context supplies the typed menu, common semantic and initial stack snapshot. Return
          * a new widget with dialog-relative bounds. The same widget survives resizing and card component
          * changes; use the screen's menu to read current card data. Removal discards the widget and its
          * screen children. Reinstallation creates a new widget. The widget may adjust its layout in
@@ -694,11 +721,28 @@ public final class MyotusAPI {
          * new GUI/slot modules should implement {@link ITerminalModuleCard}.
          * Any action packet must revalidate the installed card and action permissions on the server.</p>
          *
-         * @throws IllegalArgumentException if the item is not a terminal card or already has a widget
+         * @throws IllegalArgumentException if the item is not a module card or already has a widget
+         * @throws IllegalStateException if the common definition is missing
          * @throws NullPointerException if the card or factory is null
          */
         public static void registerTerminalModule(Item card,
+                Function<TerminalModuleContext, ? extends ICompositeWidget> factory) {
+            Objects.requireNonNull(factory, "factory");
+            var semantic = TerminalModuleSlots.registeredSemantic(card);
+            TerminalModuleWidgets.register(card, (screen, stack) -> {
+                if (!(screen.getMenu() instanceof MEStorageMenu menu)) {
+                    throw new IllegalStateException("Expected an MEStorageMenu for terminal module " + card);
+                }
+                return factory.apply(new TerminalModuleContext(screen, menu, stack, semantic));
+            });
+        }
+
+        /** Presentation for upgrade cards, which do not declare native module slots. */
+        public static void registerTerminalModule(Item card,
                 BiFunction<AEBaseScreen<?>, ItemStack, ? extends ICompositeWidget> factory) {
+            if (card instanceof ITerminalModuleCard) {
+                throw new IllegalArgumentException("Module cards require a TerminalModuleContext factory");
+            }
             TerminalModuleWidgets.register(card, factory);
         }
 

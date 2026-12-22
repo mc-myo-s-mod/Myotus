@@ -418,9 +418,15 @@ class ScrollableSlotModuleWidgetTest {
         assertPositionAndSlots(panel, equipment, 100, 20);
         panel.onMouseUp(Point.ZERO, 0);
         assertTrue(panel.isMoving());
+        clock.set(16_000_000L);
+        panel.updateBeforeRender();
+        assertPositionAndSlots(panel, equipment, 97, 20);
         clock.set(80_000_000L);
         panel.updateBeforeRender();
-        assertPositionAndSlots(panel, equipment, 21, 20);
+        assertPositionAndSlots(panel, equipment, 55, 20);
+        clock.set(144_000_000L);
+        panel.updateBeforeRender();
+        assertPositionAndSlots(panel, equipment, 13, 20);
         clock.set(160_000_000L);
         panel.updateBeforeRender();
         assertPositionAndSlots(panel, equipment, 10, 20);

@@ -169,7 +169,33 @@ Forge 1.20.1 uses the Mojang-mapped `dev` classifier for development and embeds 
 Players do not install SSEC separately.
 The embedded dependency still accepts `1.0.0` so older mods bundling the same command API can load alongside Myotus.
 
-**Terminal module addons (all three versions):** Replace `MyotusAPI.Client.terminalModulePanel(menu, semantic)`
+### Terminal module addons (x.3 snapshots)
+
+Recompile the addon and update its Myotus dependency on both sides. Register the card once in
+common setup, after item registration. Use the same card in client setup; the context supplies
+the actual ME menu and the exact slot semantic from common registration.
+
+```java
+// Common setup (enqueueWork)
+MyotusAPI.terminalModules().register(gearCard, GEAR_SLOTS, new GearProvider());
+MyotusAPI.terminalModules().register(restockCard); // no native slots
+
+// Client setup (enqueueWork)
+MyotusAPI.Client.registerTerminalModule(gearCard,
+        ctx -> new GearPanel(ctx.menu(), ctx.requireSemantic()));
+MyotusAPI.Client.registerTerminalModule(restockCard, ctx -> new RestockPanel(ctx.menu()));
+```
+
+- Replace `registerSlots` with `register`. The two-argument widget lambda is for upgrade cards only.
+- Native slot order/count must match on both sides even before installation. Defer heavy work
+  until the card is bound or the client receives data. Do not add/remove slots at runtime.
+- Use `getOrCreateState(menu, card, State.class, State::new)` for one state per card per menu.
+  A conflicting type fails before the second factory runs.
+- `terminalCards().installedCard(menu, card)` returns a snapshot. On the server, use
+  `updateInstalledCard(menu, card, draft -> ...)` to edit data, not the stack type/count.
+  Revalidate packet arguments and player permissions. A stale or disallowed edit returns false.
+
+Replace `MyotusAPI.Client.terminalModulePanel(menu, semantic)`
 with `MyotusAPI.Client.scrollableSlotPanel(menu, semantic)` and recompile. The two-argument factory uses the
 card's built-in position store. If your widget previously took a Forge/NeoForge `ConfigValue`, pass a
 `TerminalModulePositionStore` backed by that same config value to retain the player's saved panel position.

@@ -10,6 +10,7 @@ import appeng.client.Point;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
+import com.mojang.blaze3d.vertex.PoseStack;
 import me.myogoo.myotus.client.TerminalModuleLayout;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,6 +28,39 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AbstractTerminalModuleWidgetTest {
+    @Test
+    void dragOnlyOffsetsRenderingAndRestoresThePose() {
+        var clock = new AtomicLong();
+        var pose = new PoseStack();
+        var graphics = mock(GuiGraphics.class);
+        when(graphics.pose()).thenReturn(pose);
+        for (boolean animate : new boolean[]{true, false}) {
+            var widget = new AbstractTerminalModuleWidget(40, 30, () -> animate, clock::get, () -> false) {
+                float renderedOffset;
+
+                @Override
+                protected void drawPanelBackground(GuiGraphics graphics) {
+                    renderedOffset = pose.last().pose().m30();
+                }
+            };
+            clock.set(0);
+            widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds -> bounds.getX() <= 60);
+            assertTrue(widget.onMouseDown(new Point(2, 2), 0));
+            assertTrue(widget.onMouseDrag(new Point(102, 2), 0));
+            clock.set(20_000_000L);
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(100, widget.getBounds().getX());
+            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            assertEquals(0f, pose.last().pose().m30());
+            assertTrue(widget.onMouseUp(Point.ZERO, 0));
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            clock.set(40_000_000L);
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(0f, widget.renderedOffset);
+        }
+    }
+
     @Test
     void tenModulesFitOnBothSidesWithoutCoveringTheTerminalOrEachOther() {
         var viewport = new Rect2i(-382, -135, 960, 540);
@@ -119,9 +153,21 @@ class AbstractTerminalModuleWidgetTest {
         List<Rect2i> zones = new ArrayList<>();
         widget.addExclusionZones(zones, new Rect2i(100, 0, 100, 100));
         assertEquals(90, zones.getFirst().getX());
+        clock.set(16_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(71, widget.getBounds().getX());
+        assertTrue(widget.onMouseDown(new Point(73, 12), 0));
+        assertFalse(widget.isDragging());
         clock.set(80_000_000L);
         widget.updateBeforeRender();
-        assertEquals(96, widget.getBounds().getX());
+        assertEquals(85, widget.getBounds().getX());
+        clock.set(144_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(99, widget.getBounds().getX());
+        assertTrue(widget.isMoving());
+        zones.clear();
+        widget.addExclusionZones(zones, new Rect2i(100, 0, 100, 100));
+        assertEquals(90, zones.getFirst().getX());
         clock.set(160_000_000L);
         widget.updateBeforeRender();
         assertEquals(100, widget.getBounds().getX());
@@ -274,6 +320,7 @@ class AbstractTerminalModuleWidgetTest {
         widget.onMouseDrag(new Point(112, 22), 0);
         assertEquals(110, widget.getBounds().getX());
         GuiGraphics graphics = mock(GuiGraphics.class);
+        when(graphics.pose()).thenReturn(new PoseStack());
         widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
         verify(graphics).fill(150, 20, 190, 50, 0x2663c5ff);
         widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds ->
@@ -284,7 +331,7 @@ class AbstractTerminalModuleWidgetTest {
         assertTrue(widget.isMoving());
         clock.set(80_000_000L);
         widget.updateBeforeRender();
-        assertEquals(145, widget.getBounds().getX());
+        assertEquals(130, widget.getBounds().getX());
         clock.set(160_000_000L);
         widget.updateBeforeRender();
         assertEquals(150, widget.getBounds().getX());

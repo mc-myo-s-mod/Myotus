@@ -10,7 +10,9 @@ import appeng.client.Point;
 import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.Rect2i;
+import org.joml.Matrix3x2fStack;
 import net.minecraft.world.inventory.Slot;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +27,39 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AbstractTerminalModuleWidgetTest {
+    @Test
+    void dragOnlyOffsetsRenderingAndRestoresThePose() {
+        var clock = new AtomicLong();
+        var pose = new Matrix3x2fStack(8);
+        var graphics = mock(GuiGraphicsExtractor.class);
+        when(graphics.pose()).thenReturn(pose);
+        for (boolean animate : new boolean[]{true, false}) {
+            var widget = new AbstractTerminalModuleWidget(40, 30, () -> animate, clock::get, () -> false) {
+                float renderedOffset;
+
+                @Override
+                protected void drawPanelBackground(GuiGraphicsExtractor graphics) {
+                    renderedOffset = pose.m20();
+                }
+            };
+            clock.set(0);
+            widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds -> bounds.getX() <= 60);
+            assertTrue(widget.onMouseDown(new Point(2, 2), 0));
+            assertTrue(widget.onMouseDrag(new Point(102, 2), 0));
+            clock.set(20_000_000L);
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(100, widget.getBounds().getX());
+            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            assertEquals(0f, pose.m20());
+            assertTrue(widget.onMouseUp(Point.ZERO, 0));
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            clock.set(40_000_000L);
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(0f, widget.renderedOffset);
+        }
+    }
+
     @Test
     void constructionDoesNotDispatchSubclassHooksAndDragHandleSkipsContentInput() {
         var widget = new Probe(40, 30, null, false, new AtomicLong());
@@ -108,9 +143,21 @@ class AbstractTerminalModuleWidgetTest {
         List<Rect2i> zones = new ArrayList<>();
         widget.addExclusionZones(zones, new Rect2i(100, 50, 200, 100));
         assertEquals(99, zones.getFirst().getX());
+        clock.set(16_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(76, widget.getBounds().getX());
+        assertTrue(widget.onMouseDown(new Point(78, 22), 0));
+        assertFalse(widget.isDragging());
         clock.set(80_000_000L);
         widget.updateBeforeRender();
-        assertEquals(97, widget.getBounds().getX());
+        assertEquals(88, widget.getBounds().getX());
+        clock.set(144_000_000L);
+        widget.updateBeforeRender();
+        assertEquals(99, widget.getBounds().getX());
+        assertTrue(widget.isMoving());
+        zones.clear();
+        widget.addExclusionZones(zones, new Rect2i(100, 50, 200, 100));
+        assertEquals(99, zones.getFirst().getX());
         clock.set(160_000_000L);
         widget.updateBeforeRender();
         assertEquals(100, widget.getBounds().getX());

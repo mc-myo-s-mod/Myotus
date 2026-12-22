@@ -47,6 +47,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     private final BooleanSupplier animateMovement;
     private final BooleanSupplier snapMovement;
     private final LongSupplier nanoTime;
+    private final TerminalPanelMotion motion = new TerminalPanelMotion();
     private int x;
     private int y;
     private int width;
@@ -161,7 +162,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         double progress = animateMovement.getAsBoolean()
                 ? Math.clamp((nanoTime.getAsLong() - animationStartedAt) / (double) MOVE_DURATION_NANOS, 0, 1)
                 : 1;
-        double eased = 1 - Math.pow(1 - progress, 3);
+        double eased = TerminalPanelMotion.ease(progress);
         x = (int) Math.round(animationStart.getX() + (animationTarget.getX() - animationStart.getX()) * eased);
         y = (int) Math.round(animationStart.getY() + (animationTarget.getY() - animationStart.getY()) * eased);
         if (progress >= 1) {
@@ -183,6 +184,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         this.canPlace = canPlace;
         if (dragOffset != null) {
             if (boundsChanged) {
+                motion.reset();
                 Point clamped = clamp(new Point(x, y));
                 x = clamped.getX();
                 y = clamped.getY();
@@ -474,15 +476,45 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     public final void render(GuiGraphicsExtractor graphics, Point mouse, float layerHeight,
             Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
         if (!visible) return;
+        boolean dragging = graphics != null && isDragging();
+        boolean animate = graphics != null && (dragging || isMoving()) && animateMovement.getAsBoolean();
+        long now = animate ? nanoTime.getAsLong() : 0;
+        if (dragging && dropPreviewPosition != null) {
+            int px = dropPreviewPosition.getX(), py = dropPreviewPosition.getY();
+            float weight = animate ? motion.preview(px, py, now) : 1;
+            if (weight < 1) drawDropPreview(graphics, motion.previousX(), motion.previousY(), 1 - weight);
+            if (weight > 0) drawDropPreview(graphics, px, py, weight);
+        }
+
+        float dx = animate ? motion.offsetX(now) : 0;
+        float dy = animate ? motion.offsetY(now) : 0;
+        if (dx == 0 && dy == 0) {
+            renderPanel(graphics, mouse, layerHeight, renderSlot, renderHighlight);
+            return;
+        }
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(dx, dy);
+            renderPanel(graphics, mouse, layerHeight, renderSlot, renderHighlight);
+        } finally {
+            pose.popMatrix();
+        }
+    }
+
+    private void drawDropPreview(GuiGraphicsExtractor graphics, int px, int py, float opacity) {
+        var bounds = getBounds();
+        int width = bounds.getWidth(), height = bounds.getHeight();
+        graphics.fill(px, py, px + width, py + height, TerminalPanelMotion.previewColor(0x26, opacity));
+        drawBorder(graphics, px, py, width, height, TerminalPanelMotion.previewColor(0xaa, opacity));
+    }
+
+    private void renderPanel(GuiGraphicsExtractor graphics, Point mouse, float layerHeight,
+            Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
         int bx = x, by = y, bw = getBounds().getWidth(), bh = getBounds().getHeight();
         if (graphics != null && isDragging()) {
             graphics.fill(bx - 1, by, bx + bw + 3, by + bh + 4, 0x20000000);
             graphics.fill(bx, by + 1, bx + bw + 2, by + bh + 3, 0x38000000);
-            if (dropPreviewPosition != null) {
-                int px = dropPreviewPosition.getX(), py = dropPreviewPosition.getY();
-                graphics.fill(px, py, px + bw, py + bh, 0x2663c5ff);
-                drawBorder(graphics, px, py, bw, bh, 0xaa63c5ff);
-            }
         }
         drawPanelBackground(graphics);
         renderContent(graphics, mouse, layerHeight, renderSlot, renderHighlight);
@@ -547,6 +579,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         }
         if (button == 0 && canStartDrag(mouse)) {
             dragOffset = new Point(mouse.getX() - x, mouse.getY() - y);
+            motion.reset();
             dragStartPosition = new Point(x, y);
             lastValidDragPosition = new Point(x, y);
             dragExclusionBounds = getBounds();
@@ -607,6 +640,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         if (button == 0 && dragOffset != null) {
             Point raw = clamp(new Point(mouse.getX() - dragOffset.getX(), mouse.getY() - dragOffset.getY()));
             Point candidate = isSnapBypassed() ? clearSnapAxes(raw) : snapPosition(raw);
+            int oldX = x, oldY = y;
             animationTarget = null;
             if (canPlace(candidate)) {
                 x = candidate.getX();
@@ -623,6 +657,12 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
                 dropPreviewPosition = resolveDropPosition(raw);
                 movedDuringDrag |= dropPreviewPosition.getX() != dragStartPosition.getX()
                         || dropPreviewPosition.getY() != dragStartPosition.getY();
+            }
+            if (dropPreviewPosition == null) motion.clearPreview();
+            if (animateMovement.getAsBoolean()) {
+                motion.dragBy(x - oldX, y - oldY, nanoTime.getAsLong());
+            } else {
+                motion.reset();
             }
             updateBeforeRender();
             return true;

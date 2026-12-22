@@ -6,7 +6,7 @@ import appeng.client.gui.widgets.Scrollbar;
 import me.myogoo.myotus.Myotus;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** AE2 scroll behavior with the Myotus handle and a pixel-aligned, five-row track. */
+/** AE2's small handle over the Myotus track, cropped to the visible rows. */
 public final class TerminalScrollbar extends Scrollbar {
     public static final int WIDTH = 7;
     private static final int TRACK_HEIGHT = 90;
@@ -14,13 +14,8 @@ public final class TerminalScrollbar extends Scrollbar {
             Myotus.makeId("textures/gui/terminal_upgrade_scroll_track.png"), WIDTH, TRACK_HEIGHT);
 
     public TerminalScrollbar() {
-        super(createStyle());
+        super(Scrollbar.SMALL);
         setCaptureMouseWheel(false);
-    }
-
-    private static Style createStyle() {
-        var handle = Myotus.makeId("terminal_upgrade_scroll_handle");
-        return Style.create(handle, handle);
     }
 
     public void drawTrack(GuiGraphics graphics, Point origin) {
