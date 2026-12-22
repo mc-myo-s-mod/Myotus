@@ -34,7 +34,8 @@ public final class MyotusConfig {
             var builder = new ModConfigSpec.Builder();
             builder.push("terminal");
             terminalUpgradeSlots = builder
-                    .comment("Number of Myotus terminal upgrade slots. Five or fewer slots hide the scrollbar.",
+                    .comment("Number of Myotus terminal upgrade slots. The panel follows the terminal height,",
+                            "showing up to five rows and scrolling when either column overflows.",
                             "Change only while the server is stopped (or the singleplayer world is closed), then restart.",
                             "Cards beyond this limit remain saved but inactive; raise the limit to access them again.")
                     .worldRestart()

@@ -4,9 +4,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import appeng.client.gui.Icon;
-import appeng.client.gui.widgets.Scrollbar;
 import appeng.menu.slot.AppEngSlot;
-import me.myogoo.myotus.Myotus;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,9 +27,6 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     private static final int PADDING = 7;
     private static final int SLOT_COUNT = 5;
     private static final int SCROLLBAR_GUTTER = 5;
-    private static final int TRACK_HEIGHT = SLOT_SIZE * SLOT_COUNT;
-    private static final Blitter TRACK = Blitter.texture(
-            Myotus.makeId("textures/gui/terminal_upgrade_scroll_track.png"), 7, TRACK_HEIGHT);
 
     private static final int PANEL_WIDTH = 2 * PADDING + SLOT_SIZE;
     private static final int PANEL_HEIGHT = PADDING + (SLOT_SIZE * SLOT_COUNT) + PADDING;
@@ -49,18 +44,11 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     private boolean slotsHidden = false;
 
     private final List<Slot> upgradeSlots;
-    private final Scrollbar scrollbar = new Scrollbar(createScrollbarStyle());
-
-    private static Scrollbar.Style createScrollbarStyle() {
-        var texture = Myotus.makeId("textures/gui/terminal_upgrade_scroll_handle.png");
-        var handle = Blitter.texture(texture, 7, 15).src(0, 0, 7, 15);
-        return new Scrollbar.Style(7, 15, texture, handle, handle);
-    }
+    private final TerminalScrollbar scrollbar = new TerminalScrollbar();
 
     public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth, boolean isAe2WtlibScreen) {
         this.upgradeSlots = menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT);
-        scrollbar.setCaptureMouseWheel(false);
-        scrollbar.setHeight(TRACK_HEIGHT - 2);
+        scrollbar.setHeight(SLOT_COUNT * SLOT_SIZE - 2);
         scrollbar.setRange(0, Math.max(0, upgradeSlots.size() - SLOT_COUNT), 1);
         setPosition(new Point(terminalScreenWidth, 0));
         configureUpgradeSlots(menu);
@@ -181,9 +169,7 @@ public class TerminalUpgradePanel implements ICompositeWidget {
         }
 
         if (scrolling()) {
-            Rect2i track = scrollbar.getBounds();
-            TRACK.dest(screenOrigin.getX() + track.getX(), screenOrigin.getY() + track.getY() - 1,
-                    track.getWidth(), track.getHeight() + 2).blit(guiGraphics);
+            scrollbar.drawTrack(guiGraphics, screenOrigin);
         }
     }
 

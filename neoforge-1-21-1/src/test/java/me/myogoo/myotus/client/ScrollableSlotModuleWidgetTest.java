@@ -212,6 +212,11 @@ class ScrollableSlotModuleWidgetTest {
         panel.setPosition(new Point(100, 20));
         assertFalse(panel.onMouseDown(new Point(106, 26), 0));
         assertFalse(panel.isDragging());
+        assertTrue(panel.onMouseDown(new Point(124, 30), 1), "First pixel of the scrollbar");
+        assertTrue(panel.onMouseDown(new Point(130, 30), 1), "Last pixel of the scrollbar");
+        assertTrue(panel.onMouseDown(new Point(132, 30), 0));
+        assertTrue(panel.isDragging(), "The outer frame should drag the panel");
+        panel.onMouseUp(Point.ZERO, 0);
         assertTrue(panel.onMouseWheel(new Point(127, 30), -1));
         assertFalse(panel.isDragging());
         panel.updateBeforeRender();

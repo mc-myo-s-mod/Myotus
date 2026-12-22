@@ -141,6 +141,80 @@ class TerminalUpgradePanelTest {
     }
 
     @Test
+    void shortTerminalsScrollEachColumnOnlyToItsLastPage() {
+        var spec = MyotusConfig.CLIENT.get();
+        var configs = new ConfigTracker();
+        boolean configWasLoaded = spec.isLoaded();
+        if (!configWasLoaded) {
+            var container = mock(ModContainer.class);
+            when(container.getModId()).thenReturn("myotus_panel_test");
+            configs.registerConfig(ModConfig.Type.SERVER, spec, container);
+            configs.loadDefaultServerConfigs();
+        }
+        boolean originalShowViewCells = MyotusConfig.CLIENT.showViewCellSlots.get();
+        try {
+            for (int upgradeCount : new int[] {2, 10}) {
+                MyotusConfig.CLIENT.showViewCellSlots.set(true);
+                MEStorageMenu menu = mock(MEStorageMenu.class);
+                List<Slot> upgrades = IntStream.range(0, upgradeCount).mapToObj(i -> mock(Slot.class)).toList();
+                List<Slot> cells = IntStream.range(0, 5).mapToObj(i -> mock(Slot.class)).toList();
+                when(menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT)).thenReturn(upgrades);
+                when(menu.getSlots(SlotSemantics.VIEW_CELL)).thenReturn(cells);
+
+                TerminalUpgradePanel panel = new TerminalUpgradePanel(menu, 200, false);
+                panel.setTerminalRows(2);
+                panel.setVisible(true);
+                panel.updateBeforeRender();
+                assertEquals(46, panel.getBounds().getHeight());
+                assertEquals(47, panel.getPanelWidth());
+                List<Rect2i> zones = new ArrayList<>();
+                panel.addExclusionZones(zones, new Rect2i(100, 50, 200, 220));
+                assertEquals(46, zones.getFirst().getHeight());
+                assertFalse(panel.onMouseWheel(new Point(202, 47), -1));
+
+                Point mouse = new Point(202, 20);
+                for (int offset = 0; offset <= Math.max(5, upgradeCount); offset++) {
+                    assertSlotWindow(cells, 201, Math.min(offset, 3), 2);
+                    assertSlotWindow(upgrades, 219, Math.min(offset, upgradeCount - 2), 2);
+                    assertTrue(panel.onMouseWheel(mouse, -1));
+                    panel.updateBeforeRender();
+                }
+
+                panel.setTerminalRows(9);
+                panel.updateBeforeRender();
+                assertEquals(100, panel.getBounds().getHeight());
+                assertEquals(upgradeCount > 5 ? 47 : 42, panel.getPanelWidth());
+                assertSlotWindow(cells, 201, 0, 5);
+                int first = Math.max(0, upgradeCount - 5);
+                int rows = Math.min(5, upgradeCount);
+                assertSlotWindow(upgrades, 219, first, rows);
+
+                MyotusConfig.CLIENT.showViewCellSlots.set(false);
+                panel.updateBeforeRender();
+                assertSlotWindow(cells, 201, 0, 0);
+                assertSlotWindow(upgrades, 201, first, rows);
+                assertEquals(10 + rows * 18, panel.getBounds().getHeight());
+                assertEquals(upgradeCount > 5 ? 29 : 24, panel.getPanelWidth());
+                assertEquals(upgradeCount > 5, panel.onMouseWheel(mouse, 1));
+            }
+        } finally {
+            MyotusConfig.CLIENT.showViewCellSlots.set(originalShowViewCells);
+            if (!configWasLoaded) {
+                configs.unloadConfigs(ModConfig.Type.SERVER);
+            }
+        }
+    }
+
+    private static void assertSlotWindow(List<Slot> slots, int x, int first, int rows) {
+        for (int i = 0; i < slots.size(); i++) {
+            int row = i - first;
+            boolean visible = row >= 0 && row < rows;
+            assertEquals(visible ? x : -10000, slots.get(i).x, "slot " + i);
+            assertEquals(visible ? 6 + row * 18 : -10000, slots.get(i).y, "slot " + i);
+        }
+    }
+
+    @Test
     void exclusionBoundsMatchDrawnPanelForWiredAndWirelessTerminals() {
         var spec = MyotusConfig.CLIENT.get();
         var configs = new ConfigTracker();

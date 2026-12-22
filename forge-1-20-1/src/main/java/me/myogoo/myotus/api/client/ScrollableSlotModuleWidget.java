@@ -7,9 +7,9 @@ import java.util.function.LongSupplier;
 
 import appeng.client.Point;
 import appeng.client.gui.Tooltip;
-import appeng.client.gui.widgets.Scrollbar;
 import appeng.menu.SlotSemantic;
 import appeng.menu.me.common.MEStorageMenu;
+import me.myogoo.myotus.client.TerminalScrollbar;
 import me.myogoo.myotus.config.MyotusClientConfig;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
@@ -26,11 +26,10 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
     private static final int SLOT_SIZE = 18;
     private static final int PADDING = 5;
     private static final int VISIBLE_ROWS = 5;
-    private static final int SCROLLBAR_WIDTH = 7;
-    private static final int SCROLLBAR_INSET = 2;
+    private static final int SCROLLBAR_GUTTER = 5;
     private static final int COLUMN_WIDTH = SLOT_SIZE + PADDING * 2;
 
-    private final Scrollbar scrollbar = new Scrollbar(Scrollbar.SMALL);
+    private final TerminalScrollbar scrollbar = new TerminalScrollbar();
 
     public ScrollableSlotModuleWidget(MEStorageMenu menu, SlotSemantic semantic) {
         this(menu, semantic, null);
@@ -47,14 +46,22 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
             LongSupplier nanoTime, BooleanSupplier snapMovement) {
         super(menu, semantic, COLUMN_WIDTH, PADDING * 2 + VISIBLE_ROWS * SLOT_SIZE,
                 positionStore, animateMovement, nanoTime, snapMovement);
-        scrollbar.setCaptureMouseWheel(false);
         configureScrollbar();
     }
 
     private void configureScrollbar() {
         scrollbar.setRange(0, Math.max(0, getSlots().size() - VISIBLE_ROWS), 1);
         scrollbar.setHeight(rows() * SLOT_SIZE - 2);
-        scrollbar.setPosition(new Point(getX() + COLUMN_WIDTH - SCROLLBAR_INSET, getY() + PADDING + 1));
+        scrollbar.setPosition(new Point(trackX(), getY() + PADDING + 1));
+    }
+
+    private int trackX() {
+        return getX() + PADDING + SLOT_SIZE + 1;
+    }
+
+    private boolean overTrack(Point mouse) {
+        return scrolling() && mouse.isIn(new Rect2i(trackX(), getY() + PADDING + 1,
+                TerminalScrollbar.WIDTH, rows() * SLOT_SIZE - 2));
     }
 
     @Override
@@ -63,7 +70,7 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
 
     @Override
     public Rect2i getBounds() {
-        return new Rect2i(getX(), getY(), COLUMN_WIDTH + (scrolling() ? SCROLLBAR_WIDTH - SCROLLBAR_INSET : 0),
+        return new Rect2i(getX(), getY(), COLUMN_WIDTH + (scrolling() ? SCROLLBAR_GUTTER : 0),
                 PADDING * 2 + rows() * SLOT_SIZE);
     }
 
@@ -96,8 +103,7 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
     @Override
     protected boolean canStartDrag(Point mouse) {
         if (super.canStartDrag(mouse)) return true;
-        if (scrolling() && mouse.isIn(new Rect2i(getX() + COLUMN_WIDTH - SCROLLBAR_INSET,
-                getY() + PADDING + 1, SCROLLBAR_WIDTH, rows() * SLOT_SIZE - 2))) return false;
+        if (overTrack(mouse)) return false;
         for (Slot slot : visibleSlots()) {
             if (slot.isActive() && mouse.getX() >= slot.x && mouse.getX() < slot.x + 16
                     && mouse.getY() >= slot.y && mouse.getY() < slot.y + 16) return false;
@@ -107,15 +113,12 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
 
     @Override
     protected void drawPanelBackground(GuiGraphics graphics) {
-        drawPanelFrame(graphics, new Rect2i(getX(), getY(), COLUMN_WIDTH, PADDING * 2 + rows() * SLOT_SIZE));
+        drawPanelFrame(graphics, getBounds());
         for (Slot slot : visibleSlots()) {
             drawSlotBackground(graphics, slot);
         }
         if (scrolling()) {
-            int trackX = getX() + COLUMN_WIDTH - SCROLLBAR_INSET;
-            int trackY = getY() + PADDING + 1;
-            graphics.fill(trackX, trackY, trackX + SCROLLBAR_WIDTH,
-                    trackY + rows() * SLOT_SIZE - 2, 0xff363636);
+            scrollbar.drawTrack(graphics, Point.ZERO);
         }
     }
 
@@ -144,9 +147,7 @@ public class ScrollableSlotModuleWidget extends AbstractSlotTerminalModuleWidget
 
     @Override
     protected boolean onContentMouseDown(Point mouse, int button) {
-        if (scrolling() && mouse.getX() >= getX() + COLUMN_WIDTH - SCROLLBAR_INSET
-                && mouse.getY() >= getY() + PADDING + 1
-                && mouse.getY() < getY() + PADDING + rows() * SLOT_SIZE - 1) {
+        if (overTrack(mouse)) {
             scrollbar.onMouseDown(mouse, button);
             return true;
         }

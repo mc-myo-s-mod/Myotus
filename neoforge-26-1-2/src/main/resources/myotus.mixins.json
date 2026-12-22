@@ -25,6 +25,7 @@
     "ae2.MEStorageScreenWidthMixin",
     "ae2wtlib.ScrollingUpgradesPanelAccessor",
     "ae2.MEStorageScreenMixin",
+    "ae2.MEStorageScreenAccessor",
     "ae2.ScreenStyleAccessor",
     "ae2.WidgetContainerAccessor",
     "ae2.WidgetContainerMixin",
