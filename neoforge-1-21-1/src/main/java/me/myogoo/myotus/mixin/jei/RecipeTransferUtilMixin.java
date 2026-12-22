@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "mezz.jei.common.transfer.RecipeTransferUtil", remap = false)
 public abstract class RecipeTransferUtilMixin {
-    // Newer JEI moves this method to RecipeTransferService, whose mixin requires its target.
+    // 19.19/19.27 have no RecipeTransferService; newer JEI uses its public preview/click entry points.
     @Inject(method = "transferRecipe(Lmezz/jei/api/recipe/transfer/IRecipeTransferManager;Lnet/minecraft/world/inventory/AbstractContainerMenu;Lmezz/jei/api/gui/IRecipeLayoutDrawable;Lnet/minecraft/world/entity/player/Player;ZZ)Ljava/util/Optional;",
             at = @At("HEAD"), cancellable = true, require = 0)
     private static void myotus$transferToModule(IRecipeTransferManager manager, AbstractContainerMenu menu,

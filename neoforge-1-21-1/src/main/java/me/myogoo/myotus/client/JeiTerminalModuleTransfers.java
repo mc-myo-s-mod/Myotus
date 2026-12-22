@@ -21,24 +21,32 @@ public final class JeiTerminalModuleTransfers {
         Screen myotus$getParentScreen();
     }
 
-    public static void transfer(Screen screen, AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout,
-            boolean maxTransfer, boolean doTransfer, CallbackInfoReturnable<Optional<IRecipeTransferError>> cir) {
-        if (!TerminalModuleTransferKey.isDown()) return;
+    /** Empty means this is not a module gesture: JEI must run its original handler. */
+    public static Optional<TerminalModuleRecipeTransfers.Result> route(Screen screen, AbstractContainerMenu menu,
+            IRecipeLayoutDrawable<?> layout, boolean maxTransfer, boolean doTransfer) {
+        if (!TerminalModuleTransferKey.isDown()) return Optional.empty();
         if (screen instanceof ParentScreenAccess recipes) screen = recipes.myotus$getParentScreen();
         if (!(screen instanceof AEBaseScreen<?> terminal) || screen instanceof AESubScreen<?, ?>
-                || !(menu instanceof MEStorageMenu) || terminal.getMenu() != menu) return;
+                || !(menu instanceof MEStorageMenu) || terminal.getMenu() != menu) return Optional.empty();
         var recipe = layout.getRecipe() instanceof RecipeHolder<?> holder ? holder : null;
-        var result = TerminalModuleRecipeTransfers.route(terminal, recipe, maxTransfer, doTransfer);
-        if (doTransfer && result.sent()) {
-            cir.setReturnValue(Optional.empty());
-        } else {
-            cir.setReturnValue(Optional.of(new IRecipeTransferError() {
-                @Override
-                public Type getType() { return result.canTransfer() ? Type.COSMETIC : Type.USER_FACING; }
+        return Optional.of(TerminalModuleRecipeTransfers.route(terminal, recipe, maxTransfer, doTransfer));
+    }
 
-                @Override
-                public void getTooltip(ITooltipBuilder tooltip) { tooltip.add(result.tooltip()); }
-            }));
-        }
+    /** JEI 19's legacy transfer and the modern preview both return optional errors. */
+    public static void transfer(Screen screen, AbstractContainerMenu menu, IRecipeLayoutDrawable<?> layout,
+            boolean maxTransfer, boolean doTransfer, CallbackInfoReturnable<Optional<IRecipeTransferError>> callback) {
+        route(screen, menu, layout, maxTransfer, doTransfer)
+                .map(JeiTerminalModuleTransfers::transferError).ifPresent(callback::setReturnValue);
+    }
+
+    private static Optional<IRecipeTransferError> transferError(TerminalModuleRecipeTransfers.Result result) {
+        if (result.sent()) return Optional.empty();
+        return Optional.of(new IRecipeTransferError() {
+            @Override
+            public Type getType() { return result.canTransfer() ? Type.COSMETIC : Type.USER_FACING; }
+
+            @Override
+            public void getTooltip(ITooltipBuilder tooltip) { tooltip.add(result.tooltip()); }
+        });
     }
 }

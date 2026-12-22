@@ -16,11 +16,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = "mezz.jei.common.transfer.RecipeTransferService", remap = false)
 public abstract class RecipeTransferServiceMixin {
-    @Inject(method = "transferRecipe(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Lmezz/jei/api/gui/IRecipeLayoutDrawable;Lnet/minecraft/world/entity/player/Player;ZZ)Ljava/util/Optional;",
+    // JEI 19.57/19.64 use a private helper; 19.76 delegates to its manager. Both expose these entry points.
+    @Inject(method = "transferRecipe(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Lmezz/jei/api/gui/IRecipeLayoutDrawable;Lnet/minecraft/world/entity/player/Player;Z)Z",
             at = @At("HEAD"), cancellable = true, require = 1)
     private void myotus$transferToModule(AbstractContainerScreen<?> screen, IRecipeLayoutDrawable<?> layout,
-            Player player, boolean maxTransfer, boolean doTransfer,
+            Player player, boolean maxTransfer, CallbackInfoReturnable<Boolean> cir) {
+        JeiTerminalModuleTransfers.route(screen, screen.getMenu(), layout, maxTransfer, true)
+                .ifPresent(result -> cir.setReturnValue(result.sent()));
+    }
+
+    @Inject(method = "getTransferRecipeError(Lnet/minecraft/client/gui/screens/inventory/AbstractContainerScreen;Lmezz/jei/api/gui/IRecipeLayoutDrawable;Lnet/minecraft/world/entity/player/Player;)Ljava/util/Optional;",
+            at = @At("HEAD"), cancellable = true, require = 1)
+    private void myotus$previewModuleTransfer(AbstractContainerScreen<?> screen, IRecipeLayoutDrawable<?> layout,
+            Player player,
             CallbackInfoReturnable<Optional<IRecipeTransferError>> cir) {
-        JeiTerminalModuleTransfers.transfer(screen, screen.getMenu(), layout, maxTransfer, doTransfer, cir);
+        JeiTerminalModuleTransfers.transfer(screen, screen.getMenu(), layout, false, false, cir);
     }
 }

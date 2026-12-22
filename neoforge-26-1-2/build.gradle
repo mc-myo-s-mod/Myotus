@@ -19,6 +19,18 @@ java {
 repositories {
     mavenLocal()
     mavenCentral()
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeModule 'mezz.jei', 'jei-26.1.2-common-api' }
+    }
+    maven {
+        url = 'https://maven.shedaniel.me'
+        content {
+            includeModule 'me.shedaniel', 'RoughlyEnoughItems-neoforge'
+            includeModule 'me.shedaniel.cloth', 'cloth-config-neoforge'
+        }
+        metadataSources { mavenPom(); artifact() }
+    }
     exclusiveContent {
         forRepository { mavenCentral { name = 'SsecCentral' } }
         filter { includeModule 'me.myogoo', 'ssec-commands-26.1.2' }
@@ -183,6 +195,12 @@ neoForge {
 }
 
 dependencies {
+    // Optional recipe-viewer bridges; no viewer is required at runtime.
+    compileOnly('mezz.jei:jei-26.1.2-common-api:29.46.0.108') { transitive = false }
+    compileOnly('maven.modrinth:pf-emi:N2tHzL14') { transitive = false }
+    compileOnly('me.shedaniel:RoughlyEnoughItems-neoforge:26.1.819') { transitive = false }
+    compileOnly('me.shedaniel.cloth:cloth-config-neoforge:26.1.154') { transitive = false }
+
     // Optional sorting integration; never bundled or required at runtime.
     compileOnly "curse.maven:inventory-sorter-240633:7940779"
     testRuntimeOnly "curse.maven:inventory-sorter-240633:7940779"

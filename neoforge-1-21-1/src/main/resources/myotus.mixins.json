@@ -17,6 +17,7 @@
     "invtweaks.InventoryTweaksSortingMixin"
   ],
   "client": [
+    "minecraft.AbstractContainerScreenMixin",
     "inventorysorter.InventorySorterClientMixin",
     "ipn.GeneralInventoryActionsMixin",
     "ipn.ContainerScreenEventHandlerMixin",

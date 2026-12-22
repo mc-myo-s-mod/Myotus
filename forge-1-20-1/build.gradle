@@ -104,6 +104,14 @@ repositories {
         url = 'https://maven.terraformersmc.com/'
         content { includeGroup 'dev.emi' }
     }
+    maven {
+        url = 'https://maven.shedaniel.me'
+        content {
+            includeModule 'me.shedaniel', 'RoughlyEnoughItems-forge'
+            includeModule 'me.shedaniel.cloth', 'cloth-config-forge'
+        }
+        metadataSources { mavenPom(); artifact() }
+    }
 }
 
 dependencies {
@@ -112,6 +120,9 @@ dependencies {
     testImplementation fg.deobf('mezz.jei:jei-1.20.1-common-api:15.74.0.233')
     testImplementation 'org.junit.platform:junit-platform-launcher'
     compileOnly fg.deobf('dev.emi:emi-forge:1.1.22+1.20.1')
+    // Disable transitives before ForgeGradle creates its __obfuscated configuration.
+    compileOnly fg.deobf(dependencies.create('me.shedaniel:RoughlyEnoughItems-forge:12.1.785') { transitive = false })
+    compileOnly fg.deobf(dependencies.create('me.shedaniel.cloth:cloth-config-forge:11.1.136') { transitive = false })
 
     // Optional sorting integration; never bundled or required at runtime.
     compileOnly fg.deobf("curse.maven:inventory-sorter-240633:7188685")

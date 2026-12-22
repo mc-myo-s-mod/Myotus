@@ -33,6 +33,12 @@ Loader resources override shared files at the same path. Resource sync packages
 NeoForge 1.21.1 and 26.1.2. Forge uses its own scrollbar textures; the two
 NeoForge versions share the textures in `common/src/main/resources`.
 
+## Floating GUI API
+
+Use [FloatingPanel and FloatingPanels](docs/floating-gui.md) to attach client-only overlays
+to regular container screens. The guide covers fixed and adaptive placement, drag and snap,
+per-menu offsets, input, recipe viewer exclusions, and the existing AE2 terminal widget API.
+
 ## Experience-fluid conversion
 
 The default `MyotusAPI.experience()` storage/payment overloads use XP-fluid tags and

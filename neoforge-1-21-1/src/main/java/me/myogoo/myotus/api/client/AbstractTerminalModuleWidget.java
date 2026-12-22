@@ -1,6 +1,5 @@
 package me.myogoo.myotus.api.client;
 
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -10,8 +9,6 @@ import java.util.function.Predicate;
 
 import appeng.client.Point;
 import appeng.client.gui.ICompositeWidget;
-import appeng.client.gui.style.Blitter;
-import appeng.client.gui.style.TextureTransform;
 import me.myogoo.myotus.config.MyotusConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -37,36 +34,11 @@ import org.jetbrains.annotations.ApiStatus;
  * @since 19.2.1-SNAPSHOT (NeoForge 1.21.1)
  */
 public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
-    private static final long MOVE_DURATION_NANOS = 160_000_000L;
-    private static final int SNAP_DISTANCE = 6;
-    private static final Blitter PANEL_FRAME = Blitter.texture("guis/extra_panels.png", 128, 128);
-
     private final @Nullable TerminalModulePositionStore explicitPositionStore;
     private @Nullable TerminalModulePositionStore defaultPositionStore;
-    private final BooleanSupplier animateMovement;
-    private final BooleanSupplier snapMovement;
-    private final LongSupplier nanoTime;
-    private final TerminalPanelMotion motion = new TerminalPanelMotion();
-    private int x;
-    private int y;
+    private final PanelMovement movement;
     private int width;
     private int height;
-    private Point draggedPosition;
-    private Point dragOffset;
-    private Point dragStartPosition;
-    private Rect2i dragExclusionBounds;
-    private boolean movedDuringDrag;
-    private Point lastValidDragPosition;
-    private @Nullable Point dropPreviewPosition;
-    private int snappedEdgeX;
-    private int snappedEdgeY;
-    private Point animationStart;
-    private Point animationTarget;
-    private long animationStartedAt;
-    private Rect2i movementBounds;
-    private List<Rect2i> snapTargets = List.of();
-    private Predicate<Rect2i> canPlace = bounds -> true;
-    private boolean visible = true;
 
     protected AbstractTerminalModuleWidget(int width, int height) {
         this(width, height, null);
@@ -90,9 +62,7 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         this.width = width;
         this.height = height;
         this.explicitPositionStore = savedPosition;
-        this.animateMovement = Objects.requireNonNull(animateMovement, "animateMovement");
-        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
-        this.snapMovement = Objects.requireNonNull(snapMovement, "snapMovement");
+        this.movement = new PanelMovement(width, height, animateMovement, nanoTime, snapMovement);
     }
 
     @ApiStatus.Internal
@@ -110,40 +80,34 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         }
     }
 
-    protected final int getX() {
-        return x;
+    protected final int getX() { return movement.x; }
+    protected final int getY() { return movement.y; }
+
+    private static PanelMovement.Pos pos(Point p) {
+        return new PanelMovement.Pos(p.getX(), p.getY());
     }
 
-    protected final int getY() {
-        return y;
+    private static PanelRect rect(Rect2i bounds) {
+        return new PanelRect(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+    }
+
+    // Slot widgets can report a dynamic size even when AE2 supplies a fixed style.
+    private void syncSize() {
+        var bounds = getBounds();
+        movement.size(bounds.getWidth(), bounds.getHeight());
     }
 
     @Override
     public final void setPosition(Point position) {
-        if (draggedPosition != null) {
-            position = clamp(draggedPosition);
-        }
-        settlePosition(position);
+        syncSize();
+        movement.setPosition(pos(position));
         updateBeforeRender();
     }
 
-    // AE2 can lay widgets out again during a drag. Only a different destination cancels the movement.
-    private void settlePosition(Point position) {
-        if (animationTarget == null || animationTarget.getX() != position.getX()
-                || animationTarget.getY() != position.getY()) {
-            animationTarget = null;
-            x = position.getX();
-            y = position.getY();
-        }
-    }
+    public final boolean isMoving() { return movement.isMoving(); }
+    public final boolean isDragging() { return movement.isDragging(); }
 
-    public final boolean isMoving() {
-        return animationTarget != null;
-    }
-
-    public final boolean isDragging() { return dragOffset != null; }
-
-    protected boolean canStartDrag(Point mouse) { return mouse.getY() < y + dragHandleHeight(); }
+    protected boolean canStartDrag(Point mouse) { return mouse.getY() < getY() + dragHandleHeight(); }
 
     protected boolean isSnapBypassed() {
         try {
@@ -153,236 +117,24 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
         }
     }
 
-    private void updateMovement() {
-        if (animationTarget == null) {
-            return;
-        }
-        double progress = animateMovement.getAsBoolean()
-                ? Math.clamp((nanoTime.getAsLong() - animationStartedAt) / (double) MOVE_DURATION_NANOS, 0, 1)
-                : 1;
-        double eased = TerminalPanelMotion.ease(progress);
-        x = (int) Math.round(animationStart.getX() + (animationTarget.getX() - animationStart.getX()) * eased);
-        y = (int) Math.round(animationStart.getY() + (animationTarget.getY() - animationStart.getY()) * eased);
-        if (progress >= 1) {
-            animationTarget = null;
-        }
-    }
-
-    /** Keep the user's preferred position intact when the viewport needs a temporary fallback. */
+    /** The preferred position stays intact when the viewport needs a temporary fallback. */
     public final void layout(Point defaultPosition, Rect2i movementBounds, Predicate<Rect2i> canPlace) {
-        boolean boundsChanged = this.movementBounds != null && (this.movementBounds.getX() != movementBounds.getX()
-                || this.movementBounds.getY() != movementBounds.getY()
-                || this.movementBounds.getWidth() != movementBounds.getWidth()
-                || this.movementBounds.getHeight() != movementBounds.getHeight());
-        if (isDragging()) {
-            this.movementBounds = movementBounds;
-            this.canPlace = canPlace;
-            if (boundsChanged) {
-                motion.reset();
-                dragExclusionBounds = null;
-                Point current = clamp(new Point(x, y));
-                x = current.getX();
-                y = current.getY();
-            }
-            Point current = new Point(x, y);
-            if (canPlace(current)) {
-                dropPreviewPosition = null;
-                lastValidDragPosition = current;
-            } else {
-                Point candidateDrop = resolveDropPosition(current);
-                if (!canPlace(candidateDrop)) candidateDrop = fallbackPosition(defaultPosition, movementBounds);
-                if (candidateDrop == null) {
-                    dragOffset = null;
-                    dropPreviewPosition = null;
-                    animationTarget = null;
-                    dragExclusionBounds = null;
-                    snappedEdgeX = snappedEdgeY = 0;
-                    movedDuringDrag = false;
-                    visible = false;
-                    updateBeforeRender();
-                    return;
-                }
-                dropPreviewPosition = candidateDrop;
-                if (lastValidDragPosition == null || !canPlace(clamp(lastValidDragPosition))) {
-                    lastValidDragPosition = candidateDrop;
-                }
-            }
-            visible = true;
-            updateBeforeRender();
-            return;
+        syncSize();
+        var store = positionStore();
+        if (store != null && !isDragging()) {
+            movement.restore(store.get().map(AbstractTerminalModuleWidget::pos).orElse(null));
         }
-        if (boundsChanged) {
-            animationTarget = null;
-            dragExclusionBounds = null;
-        }
-        this.movementBounds = movementBounds;
-        this.canPlace = canPlace;
-        TerminalModulePositionStore store = positionStore();
-        if (store != null && dragOffset == null) draggedPosition = store.get().orElse(null);
-        Point position = clamp(draggedPosition != null ? draggedPosition : defaultPosition);
-        if (!canPlace(position)) {
-            position = fallbackPosition(defaultPosition, movementBounds);
-            // Do not overlap the terminal: an impossibly small window must be enlarged to reveal the panel.
-            visible = position != null;
-            if (!visible) {
-                dragOffset = null;
-                animationTarget = null;
-                updateBeforeRender();
-                return;
-            }
-        }
-        visible = true;
-        settlePosition(position);
+        movement.layout(pos(defaultPosition), rect(movementBounds),
+                b -> canPlace.test(new Rect2i(b.x(), b.y(), b.width(), b.height())));
         updateBeforeRender();
     }
 
-    private Point fallbackPosition(Point defaultPosition, Rect2i movementBounds) {
-        return java.util.stream.Stream.of(defaultPosition, new Point(x, y),
-                        new Point(movementBounds.getX(), movementBounds.getY()),
-                        new Point(movementBounds.getX() + movementBounds.getWidth(), movementBounds.getY()),
-                        new Point(movementBounds.getX(), movementBounds.getY() + movementBounds.getHeight()),
-                        new Point(movementBounds.getX() + movementBounds.getWidth(),
-                                movementBounds.getY() + movementBounds.getHeight()))
-                .map(this::clamp).filter(this::canPlace).findFirst().orElse(null);
-    }
-
-    private boolean canPlace(Point position) {
-        Rect2i bounds = getBounds();
-        return (movementBounds == null || position.getX() >= movementBounds.getX()
-                && position.getY() >= movementBounds.getY()
-                && position.getX() + bounds.getWidth() <= movementBounds.getX() + movementBounds.getWidth()
-                && position.getY() + bounds.getHeight() <= movementBounds.getY() + movementBounds.getHeight())
-                && canPlace.test(new Rect2i(position.getX(), position.getY(), bounds.getWidth(), bounds.getHeight()));
-    }
-
-    /** Dialog-relative edges, refreshed after all module panels have been laid out. Excludes this panel. */
     public final void setSnapTargets(List<Rect2i> targets) {
-        snapTargets = List.copyOf(targets);
-    }
-
-    private Point snapPosition(Point raw) {
-        clearSnapAxes(raw);
-        if (snapTargets.isEmpty() || !snapMovement.getAsBoolean()) {
-            return raw;
-        }
-        int width = getBounds().getWidth();
-        int height = getBounds().getHeight();
-        var xs = new LinkedHashSet<Integer>();
-        var ys = new LinkedHashSet<Integer>();
-        for (Rect2i target : snapTargets) {
-            if (target.getWidth() <= 0 || target.getHeight() <= 0) {
-                continue;
-            }
-            int right = target.getX() + target.getWidth();
-            int bottom = target.getY() + target.getHeight();
-            if (raw.getY() + height + SNAP_DISTANCE >= target.getY() && raw.getY() <= bottom + SNAP_DISTANCE) {
-                for (int edge : new int[] {target.getX() - width, right, target.getX(), right - width}) {
-                    if (Math.abs(edge - raw.getX()) <= SNAP_DISTANCE) {
-                        xs.add(edge);
-                    }
-                }
-            }
-            if (raw.getX() + width + SNAP_DISTANCE >= target.getX() && raw.getX() <= right + SNAP_DISTANCE) {
-                for (int edge : new int[] {target.getY() - height, bottom, target.getY(), bottom - height}) {
-                    if (Math.abs(edge - raw.getY()) <= SNAP_DISTANCE) {
-                        ys.add(edge);
-                    }
-                }
-            }
-        }
-        // An edge that is already aligned must beat a nearby alternative, not count as "unsnapped".
-        boolean alignedX = xs.contains(raw.getX());
-        boolean alignedY = ys.contains(raw.getY());
-        xs.add(raw.getX());
-        ys.add(raw.getY());
-        Point best = raw;
-        int bestAxes = 0;
-        int bestDistance = Integer.MAX_VALUE;
-        for (int snapX : xs) {
-            for (int snapY : ys) {
-                int axes = (snapX != raw.getX() || alignedX ? 1 : 0)
-                        + (snapY != raw.getY() || alignedY ? 1 : 0);
-                int distance = Math.abs(snapX - raw.getX()) + Math.abs(snapY - raw.getY());
-                if (axes == 0 || axes < bestAxes || axes == bestAxes && distance >= bestDistance) {
-                    continue;
-                }
-                Point candidate = new Point(snapX, snapY);
-                if (!canPlace(candidate) || snapTargets.stream().anyMatch(target -> target.getWidth() > 0
-                        && target.getHeight() > 0 && snapX < target.getX() + target.getWidth()
-                        && snapX + width > target.getX() && snapY < target.getY() + target.getHeight()
-                        && snapY + height > target.getY())) {
-                    continue;
-                }
-                best = candidate;
-                bestAxes = axes;
-                bestDistance = distance;
-            }
-        }
-        if (bestAxes > 0) {
-            for (Rect2i target : snapTargets) {
-                int right = target.getX() + target.getWidth(), bottom = target.getY() + target.getHeight();
-                if (best.getX() != raw.getX() || alignedX) {
-                    if (best.getX() == target.getX() - width || best.getX() == right - width) snappedEdgeX = 1;
-                    else if (best.getX() == right || best.getX() == target.getX()) snappedEdgeX = -1;
-                }
-                if (best.getY() != raw.getY() || alignedY) {
-                    if (best.getY() == target.getY() - height || best.getY() == bottom - height) snappedEdgeY = 1;
-                    else if (best.getY() == bottom || best.getY() == target.getY()) snappedEdgeY = -1;
-                }
-            }
-        }
-        return best;
-    }
-
-    private Point clearSnapAxes(Point raw) {
-        snappedEdgeX = snappedEdgeY = 0;
-        return raw;
-    }
-
-    private Point resolveDropPosition(Point raw) {
-        Point fallback = clamp(lastValidDragPosition != null ? lastValidDragPosition : new Point(x, y));
-        Point best = canPlace(fallback) ? fallback : clamp(new Point(x, y));
-        int distance = canPlace(best) ? Math.abs(best.getX() - raw.getX()) + Math.abs(best.getY() - raw.getY())
-                : Integer.MAX_VALUE;
-        var candidates = new java.util.ArrayList<Point>();
-        candidates.add(new Point(raw.getX(), fallback.getY()));
-        candidates.add(new Point(fallback.getX(), raw.getY()));
-        for (Rect2i target : snapTargets) {
-            int right = target.getX() + target.getWidth(), bottom = target.getY() + target.getHeight();
-            int width = getBounds().getWidth(), height = getBounds().getHeight();
-            if (target.getWidth() <= 0 || target.getHeight() <= 0 || raw.getX() >= right
-                    || raw.getX() + width <= target.getX() || raw.getY() >= bottom
-                    || raw.getY() + height <= target.getY()) continue;
-            int[] xs = {raw.getX(), target.getX() - width, right, target.getX(), right - width};
-            int[] ys = {raw.getY(), target.getY() - height, bottom, target.getY(), bottom - height};
-            for (int cx : xs) for (int cy : ys) candidates.add(new Point(cx, cy));
-        }
-        for (Point candidate : candidates) {
-            candidate = clamp(candidate);
-            int d = Math.abs(candidate.getX() - raw.getX()) + Math.abs(candidate.getY() - raw.getY());
-            if (d < distance && canPlace(candidate)) {
-                best = candidate;
-                distance = d;
-            }
-        }
-        return best;
+        movement.setSnapTargets(targets.stream().map(AbstractTerminalModuleWidget::rect).toList());
     }
 
     @Override
-    public final boolean isVisible() {
-        return visible;
-    }
-
-    private Point clamp(Point position) {
-        if (movementBounds == null) {
-            return position;
-        }
-        return new Point(
-                Math.clamp(position.getX(), movementBounds.getX(), Math.max(movementBounds.getX(),
-                        movementBounds.getX() + movementBounds.getWidth() - getBounds().getWidth())),
-                Math.clamp(position.getY(), movementBounds.getY(), Math.max(movementBounds.getY(),
-                        movementBounds.getY() + movementBounds.getHeight() - getBounds().getHeight())));
-    }
+    public final boolean isVisible() { return movement.visible; }
 
     @Override
     public void setSize(int width, int height) {
@@ -393,170 +145,61 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     @Override
     public Rect2i getBounds() {
-        return new Rect2i(x, y, width, height);
+        return new Rect2i(getX(), getY(), width, height);
     }
 
     @Override
     public final void addExclusionZones(List<Rect2i> exclusionZones, Rect2i screenBounds) {
-        if (!visible) {
-            return;
-        }
-        // Moving exclusion edges make recipe viewers repeatedly reflow their bookmark grid.
-        // Keep its layout stable until both the drag and its final animation have finished.
-        Rect2i bounds = dragExclusionBounds != null && (dragOffset != null || isMoving())
-                ? dragExclusionBounds : getBounds();
-        if (bounds.getX() < 0 || bounds.getY() < 0
-                || bounds.getX() + bounds.getWidth() > screenBounds.getWidth()
-                || bounds.getY() + bounds.getHeight() > screenBounds.getHeight()) {
-            exclusionZones.add(new Rect2i(screenBounds.getX() + bounds.getX(), screenBounds.getY() + bounds.getY(),
-                    bounds.getWidth(), bounds.getHeight()));
+        if (!isVisible()) return;
+        syncSize();
+        var r = movement.exclusion();
+        if (r.x() < 0 || r.y() < 0 || r.right() > screenBounds.getWidth() || r.bottom() > screenBounds.getHeight()) {
+            exclusionZones.add(new Rect2i(screenBounds.getX() + r.x(), screenBounds.getY() + r.y(),
+                    r.width(), r.height()));
         }
     }
 
-    /** Whether this module owns a native menu slot; slotless modules leave this unchanged. */
     public boolean ownsSlot(Slot slot) {
         return false;
     }
 
     @Override
     public final void updateBeforeRender() {
-        updateMovement();
-        if (dragOffset == null && !isMoving()) {
-            dragExclusionBounds = null;
-        }
+        movement.update();
         updateContent();
     }
 
-    /** Update content after movement, including when hidden so native slots can be hidden too. */
-    protected void updateContent() {
-    }
+    /** Update native slot positions even when hidden. */
+    protected void updateContent() {}
 
-    /** Height of the top-edge drag handle, in pixels; zero disables dragging from the content. */
-    protected int dragHandleHeight() {
-        return 5;
-    }
+    protected int dragHandleHeight() { return 5; }
 
-    protected void drawPanelBackground(GuiGraphics graphics) {
-    }
+    protected void drawPanelBackground(GuiGraphics graphics) {}
 
-    /** Draws the shared 9-slice panel background and top drag handle bar for module bounds >= 10x10. */
     public static void drawPanelFrame(GuiGraphics graphics, Rect2i bounds) {
         drawPanelFrame(graphics, bounds, null);
     }
 
-    /** Draws the shared 9-slice panel background, top drag handle bar, and an optional clipped title. */
     public static void drawPanelFrame(GuiGraphics graphics, Rect2i bounds, @Nullable Component title) {
-        Objects.requireNonNull(graphics, "graphics");
-        Objects.requireNonNull(bounds, "bounds");
-        int left = bounds.getX(), top = bounds.getY();
-        int width = bounds.getWidth(), height = bounds.getHeight();
-        if (width < 10 || height < 10) {
-            throw new IllegalArgumentException("Panel frame requires at least 10x10 bounds");
-        }
-        PANEL_FRAME.src(2, 2, 1, 1).dest(left + 5, top + 5, width - 10, height - 10).blit(graphics);
-        PANEL_FRAME.src(1, 0, 16, 5).dest(left + 5, top, width - 10, 5).blit(graphics);
-        PANEL_FRAME.src(1, 22, 16, 5).dest(left + 5, top + height - 5, width - 10, 5).blit(graphics);
-        PANEL_FRAME.src(17, 5, 5, 18).dest(left + width - 5, top + 5, 5, height - 10).blit(graphics);
-        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top + 5, 5, height - 10).blit(graphics);
-        PANEL_FRAME.src(17, 0, 5, 5).dest(left + width - 5, top).blit(graphics);
-        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top).blit(graphics);
-        PANEL_FRAME.src(17, 22, 5, 5).dest(left + width - 5, top + height - 5).blit(graphics);
-        PANEL_FRAME.copy().transform(TextureTransform.MIRROR_H).dest(left, top + height - 5).blit(graphics);
-        if (width > 18) {
-            graphics.fill(left + 9, top + 2, left + width - 9, top + 3, 0xff777787);
-            graphics.fill(left + 9, top + 3, left + width - 9, top + 4, 0xffeeeeff);
-        }
-        if (title != null && width > 12) {
-            var font = Minecraft.getInstance().font;
-            graphics.drawString(font, font.substrByWidth(title, width - 12).getString(),
-                    left + 6, top + 7, 0xff404040, false);
-        }
+        PanelDrawing.frame(graphics, bounds, title);
     }
 
-    /** Draws the standard 18x18 AE2 slot frame centered behind {@code slot}. */
     public static void drawSlotBackground(GuiGraphics graphics, Slot slot) {
-        Objects.requireNonNull(graphics, "graphics");
-        Objects.requireNonNull(slot, "slot");
-        PANEL_FRAME.src(0, 5, 18, 18).dest(slot.x - 1, slot.y - 1).blit(graphics);
+        PanelDrawing.slot(graphics, slot);
     }
 
-    /**
-     * Draw this module in its assigned layer. The pose is translated to the dialog origin and this module's
-     * Z layer, not to its x/y. Content must stay within its bounds and Z offsets [0, layerHeight).
-     * Slotless implementations ignore the native slot callbacks.
-     */
+    /** Content uses dialog coordinates. Slotless implementations can ignore both slot callbacks. */
     public final void render(GuiGraphics graphics, Point mouse, float layerHeight,
             Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
-        if (!visible) return;
-        boolean dragging = graphics != null && isDragging();
-        boolean animate = graphics != null && (dragging || isMoving()) && animateMovement.getAsBoolean();
-        long now = animate ? nanoTime.getAsLong() : 0;
-        if (dragging && dropPreviewPosition != null) {
-            int px = dropPreviewPosition.getX(), py = dropPreviewPosition.getY();
-            float weight = animate ? motion.preview(px, py, now) : 1;
-            if (weight < 1) drawDropPreview(graphics, motion.previousX(), motion.previousY(), 1 - weight);
-            if (weight > 0) drawDropPreview(graphics, px, py, weight);
-        }
-
-        float dx = animate ? motion.offsetX(now) : 0;
-        float dy = animate ? motion.offsetY(now) : 0;
-        if (dx == 0 && dy == 0) {
-            renderPanel(graphics, mouse, layerHeight, renderSlot, renderHighlight);
-            return;
-        }
-        var pose = graphics.pose();
-        pose.pushPose();
-        try {
-            pose.translate(dx, dy, 0);
-            renderPanel(graphics, mouse, layerHeight, renderSlot, renderHighlight);
-        } finally {
-            pose.popPose();
-        }
+        if (!isVisible()) return;
+        syncSize();
+        PanelDrawing.draw(graphics, movement, graphics != null && !isMoving() && mouse.isIn(getBounds())
+                && canStartDrag(mouse), () -> {
+            drawPanelBackground(graphics);
+            renderContent(graphics, mouse, layerHeight, renderSlot, renderHighlight);
+        });
     }
 
-    private void drawDropPreview(GuiGraphics graphics, int px, int py, float opacity) {
-        var bounds = getBounds();
-        int width = bounds.getWidth(), height = bounds.getHeight();
-        graphics.fill(px, py, px + width, py + height, TerminalPanelMotion.previewColor(0x26, opacity));
-        drawOutline(graphics, px, py, width, height, TerminalPanelMotion.previewColor(0xaa, opacity));
-    }
-
-    private void renderPanel(GuiGraphics graphics, Point mouse, float layerHeight,
-            Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
-        int bx = x, by = y, bw = getBounds().getWidth(), bh = getBounds().getHeight();
-        if (graphics != null && isDragging()) {
-            graphics.fill(bx - 1, by, bx + bw + 3, by + bh + 4, 0x20000000);
-            graphics.fill(bx, by + 1, bx + bw + 2, by + bh + 3, 0x38000000);
-        }
-        drawPanelBackground(graphics);
-        renderContent(graphics, mouse, layerHeight, renderSlot, renderHighlight);
-        if (graphics != null) {
-            if (bw > 18 && (isDragging() || (!isMoving() && mouse.isIn(getBounds()) && canStartDrag(mouse)))) {
-                graphics.fill(bx + 9, by + 2, bx + bw - 9, by + 3, 0xff55b6e8);
-                graphics.fill(bx + 9, by + 3, bx + bw - 9, by + 4, 0xffd2f2ff);
-            }
-            if (isDragging() && dropPreviewPosition != null) drawOutline(graphics, bx, by, bw, bh, 0xccff5555);
-            else if (isDragging()) {
-                if (snappedEdgeX != 0) {
-                    int edge = snappedEdgeX < 0 ? bx : bx + bw - 1;
-                    graphics.fill(edge, by, edge + 1, by + bh, 0xaa63c5ff);
-                }
-                if (snappedEdgeY != 0) {
-                    int edge = snappedEdgeY < 0 ? by : by + bh - 1;
-                    graphics.fill(bx, edge, bx + bw, edge + 1, 0xaa63c5ff);
-                }
-            }
-        }
-    }
-
-    private static void drawOutline(GuiGraphics graphics, int x, int y, int width, int height, int color) {
-        graphics.fill(x, y, x + width, y + 1, color);
-        graphics.fill(x, y + height - 1, x + width, y + height, color);
-        graphics.fill(x, y, x + 1, y + height, color);
-        graphics.fill(x + width - 1, y, x + width, y + height, color);
-    }
-
-    /** Render content within the coordinate and depth contract of {@link #render}. */
     protected void renderContent(GuiGraphics graphics, Point mouse, float layerHeight,
             Consumer<Slot> renderSlot, Consumer<Slot> renderHighlight) {
     }
@@ -581,22 +224,11 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     @Override
     public final boolean onMouseDown(Point mouse, int button) {
-        if (!visible || !mouse.isIn(getBounds())) {
-            return false;
-        }
-        // A travelling panel may briefly pass over native slots. Do not interact until it arrives.
-        if (isMoving()) {
-            return true;
-        }
+        if (!isVisible() || !mouse.isIn(getBounds())) return false;
+        if (isMoving()) return true;
         if (button == 0 && canStartDrag(mouse)) {
-            dragOffset = new Point(mouse.getX() - x, mouse.getY() - y);
-            motion.reset();
-            dragStartPosition = new Point(x, y);
-            lastValidDragPosition = new Point(x, y);
-            dragExclusionBounds = getBounds();
-            movedDuringDrag = false;
-            dropPreviewPosition = null;
-            snappedEdgeX = snappedEdgeY = 0;
+            syncSize();
+            movement.begin(pos(mouse));
             return true;
         }
         return onContentMouseDown(mouse, button);
@@ -609,79 +241,31 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
 
     @Override
     public final boolean onMouseUp(Point mouse, int button) {
-        boolean wasDragging = button == 0 && dragOffset != null;
-        if (wasDragging) {
-            Point current = new Point(x, y);
-            Point finalTarget = dropPreviewPosition != null ? dropPreviewPosition
-                    : (canPlace(current) ? current : lastValidDragPosition);
-            dragOffset = null;
-            dropPreviewPosition = null;
-            snappedEdgeX = snappedEdgeY = 0;
-            if (finalTarget == null) {
-                movedDuringDrag = false;
-                dragExclusionBounds = null;
-                updateBeforeRender();
-                return true;
-            }
-            boolean changed = finalTarget.getX() != dragStartPosition.getX()
-                    || finalTarget.getY() != dragStartPosition.getY();
-            if (movedDuringDrag || changed) draggedPosition = finalTarget;
-            if (finalTarget.getX() != x || finalTarget.getY() != y) {
-                if (animateMovement.getAsBoolean()) {
-                    animationStart = current;
-                    animationTarget = finalTarget;
-                    animationStartedAt = nanoTime.getAsLong();
-                } else {
-                    animationTarget = null;
-                    x = finalTarget.getX();
-                    y = finalTarget.getY();
-                }
-            }
-            TerminalModulePositionStore store = positionStore();
-            if (store != null && movedDuringDrag && changed) store.set(finalTarget);
+        boolean dragging = button == 0 && isDragging();
+        if (dragging) {
+            var target = movement.release();
+            var store = positionStore();
+            if (target != null && store != null) store.set(new Point(target.x(), target.y()));
             updateBeforeRender();
         }
         boolean handled = onContentMouseUp(mouse, button);
-        return wasDragging || handled;
+        return dragging || handled;
     }
 
     @Override
     public final boolean onMouseDrag(Point mouse, int button) {
-        if (button == 0 && dragOffset != null) {
-            Point raw = clamp(new Point(mouse.getX() - dragOffset.getX(), mouse.getY() - dragOffset.getY()));
-            Point candidate = isSnapBypassed() ? clearSnapAxes(raw) : snapPosition(raw);
-            int oldX = x, oldY = y;
-            animationTarget = null;
-            if (canPlace(candidate)) {
-                x = candidate.getX();
-                y = candidate.getY();
-                lastValidDragPosition = candidate;
-                draggedPosition = candidate;
-                dropPreviewPosition = null;
-                movedDuringDrag |= x != dragStartPosition.getX() || y != dragStartPosition.getY();
-            } else {
-                x = raw.getX();
-                y = raw.getY();
-                snappedEdgeX = snappedEdgeY = 0;
-                dropPreviewPosition = resolveDropPosition(raw);
-                movedDuringDrag |= dropPreviewPosition.getX() != dragStartPosition.getX()
-                        || dropPreviewPosition.getY() != dragStartPosition.getY();
-            }
-            if (dropPreviewPosition == null) motion.clearPreview();
-            if (animateMovement.getAsBoolean()) {
-                motion.dragBy(x - oldX, y - oldY, nanoTime.getAsLong());
-            } else {
-                motion.reset();
-            }
+        if (button == 0 && isDragging()) {
+            syncSize();
+            movement.drag(pos(mouse), isSnapBypassed());
             updateBeforeRender();
             return true;
         }
-        return visible && !isMoving() && onContentMouseDrag(mouse, button);
+        return isVisible() && !isMoving() && onContentMouseDrag(mouse, button);
     }
 
     @Override
     public final boolean onMouseWheel(Point mouse, double delta) {
-        return visible && !isMoving() && mouse.isIn(getBounds()) && onContentMouseWheel(mouse, delta);
+        return isVisible() && !isMoving() && mouse.isIn(getBounds()) && onContentMouseWheel(mouse, delta);
     }
 }
 

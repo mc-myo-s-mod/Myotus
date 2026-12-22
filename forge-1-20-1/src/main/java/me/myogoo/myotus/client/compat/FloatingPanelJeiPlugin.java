@@ -1,0 +1,32 @@
+package me.myogoo.myotus.client.compat;
+
+import java.util.Collection;
+
+import me.myogoo.myotus.Myotus;
+import me.myogoo.myotus.api.client.FloatingPanels;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.handlers.IGlobalGuiHandler;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.resources.ResourceLocation;
+
+/** Generic panel exclusions, without overriding screen-specific JEI handlers. */
+@JeiPlugin
+public final class FloatingPanelJeiPlugin implements IModPlugin {
+    @Override
+    public ResourceLocation getPluginUid() {
+        return Myotus.makeId("floating_panels");
+    }
+
+    @Override
+    public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        registration.addGlobalGuiHandler(new IGlobalGuiHandler() {
+            @Override
+            public Collection<Rect2i> getGuiExtraAreas() {
+                return FloatingPanels.exclusionAreas(Minecraft.getInstance().screen);
+            }
+        });
+    }
+}

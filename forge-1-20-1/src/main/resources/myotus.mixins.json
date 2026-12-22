@@ -20,6 +20,8 @@
     "invtweaks.InventoryTweaksSortingMixin"
   ],
   "client": [
+    "rei.ReiItemListModAdapterMixin",
+    "minecraft.AbstractContainerScreenMixin",
     "inventorysorter.InventorySorterClientMixin",
     "ipn.GeneralInventoryActionsMixin",
     "ipn.ContainerScreenEventHandlerMixin",

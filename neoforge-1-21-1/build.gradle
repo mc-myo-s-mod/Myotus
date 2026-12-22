@@ -148,10 +148,12 @@ dependencies {
 
     implementation "org.appliedenergistics:appliedenergistics2:${AE2_version}"
 
-    // Optional recipe-viewer bridges; neither viewer is required at runtime.
+    // Optional recipe-viewer bridges; no viewer is required at runtime.
     compileOnly 'mezz.jei:jei-1.21.1-neoforge:19.19.3.224'
     testRuntimeOnly 'mezz.jei:jei-1.21.1-neoforge:19.19.3.224'
     compileOnly 'dev.emi:emi-neoforge:1.1.22+1.21.1'
+    compileOnly('me.shedaniel:RoughlyEnoughItems-neoforge:16.0.799') { transitive = false }
+    compileOnly('me.shedaniel.cloth:cloth-config-neoforge:15.0.130') { transitive = false }
 
     compileOnly "org.appliedenergistics:guideme:${Guideme_version}:api"
     runtimeOnly "org.appliedenergistics:guideme:${Guideme_version}"
@@ -171,6 +173,14 @@ repositories {
     maven {
         url = 'https://maven.terraformersmc.com/'
         content { includeGroup 'dev.emi' }
+    }
+    maven {
+        url = 'https://maven.shedaniel.me'
+        content {
+            includeModule 'me.shedaniel', 'RoughlyEnoughItems-neoforge'
+            includeModule 'me.shedaniel.cloth', 'cloth-config-neoforge'
+        }
+        metadataSources { mavenPom(); artifact() }
     }
 }
 
