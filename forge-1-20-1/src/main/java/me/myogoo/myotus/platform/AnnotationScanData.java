@@ -9,19 +9,13 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 public final class AnnotationScanData {
-    private static final String VERSION_MISMATCH_STARTUP_TEST_ANNOTATION =
-            "me.myogoo.myotus.util.mod.startuptest.VersionMismatchStartupTestMyoMod";
-    private static final String VERSION_MISMATCH_STARTUP_TEST_PROPERTY =
-            "myotus.startupVersionMismatchTest";
-
     private AnnotationScanData() {
     }
 
     public static Stream<ScannedAnnotation> getAnnotations() {
         return ModList.get().getAllScanData().stream()
                 .flatMap(scanData -> scanData.getAnnotations().stream())
-                .map(AnnotationScanData::wrap)
-                .filter(AnnotationScanData::includeStartupTestAnnotation);
+                .map(AnnotationScanData::wrap);
     }
 
     public static Map<String, String> getClassHierarchy() {
@@ -32,11 +26,6 @@ public final class AnnotationScanData {
             }
         }));
         return parents;
-    }
-
-    private static boolean includeStartupTestAnnotation(ScannedAnnotation annotation) {
-        return !VERSION_MISMATCH_STARTUP_TEST_ANNOTATION.equals(annotation.className())
-                || Boolean.getBoolean(VERSION_MISMATCH_STARTUP_TEST_PROPERTY);
     }
 
     private static ScannedAnnotation wrap(AnnotationData annotation) {

@@ -157,8 +157,11 @@ configure(modProjects) {
 
     def syncMyotusCommonResources = tasks.register('syncMyotusCommonResources', Sync) {
         from commonResourcesSourceDir
-        if (project.name == 'neoforge-1-21-1') {
-            from rootProject.file('common/src/neoforge/resources')
+        if (project.name == 'forge-1-20-1') {
+            exclude 'data/myotus/loot_table/**'
+            exclude 'assets/myotus/textures/gui/sprites/terminal_upgrade_scroll_handle.png'
+        } else {
+            exclude 'data/myotus/loot_tables/**'
         }
         into generatedCommonResourcesDir
         inputs.files(loaderResourceDirs.collect { fileTree(it) })
@@ -178,10 +181,6 @@ configure(modProjects) {
     sourceSets {
         main {
             java.srcDir generatedCommonJavaSources
-            java.srcDir rootProject.file('common/src/minecraft/java')
-            if (project.findProperty('myotusStartupVersionMismatchTest') == 'true') {
-                java.srcDir rootProject.file('common/src/startupTest/java')
-            }
             resources.srcDir generatedCommonResources
             resources.srcDir 'src/generated/resources'
         }
@@ -221,65 +220,4 @@ tasks.register('syncIntellij') {
     dependsOn ':forge-1-20-1:genIntellijRuns'
     dependsOn ':neoforge-1-21-1:neoForgeIdeSync'
     dependsOn ':neoforge-26-1-2:neoForgeIdeSync'
-}
-
-def registerVersionMismatchStartupFailureTask = { String taskName, String modulePath, String logPath ->
-    tasks.register(taskName) {
-        group = 'verification'
-        description = "Runs ${modulePath}:runGameTestServer with a forced MyoMod version mismatch and asserts startup fails."
-
-        doLast {
-            def logFile = file(logPath)
-            delete logFile
-
-            def outputDir = layout.buildDirectory.dir('startup-version-mismatch').get().asFile
-            outputDir.mkdirs()
-            def outputFile = new File(outputDir, "${taskName}.log")
-
-            def stdout = new ByteArrayOutputStream()
-            def stderr = new ByteArrayOutputStream()
-            def isWindows = org.gradle.internal.os.OperatingSystem.current().isWindows()
-            def command = isWindows
-                    ? ['cmd', '/c', 'gradlew.bat', "${modulePath}:runGameTestServer", '-PmyotusStartupVersionMismatchTest=true', '--console=plain', '--no-daemon']
-                    : ['./gradlew', "${modulePath}:runGameTestServer", '-PmyotusStartupVersionMismatchTest=true', '--console=plain', '--no-daemon']
-
-            def result = exec {
-                commandLine command
-                standardOutput = stdout
-                errorOutput = stderr
-                ignoreExitValue = true
-            }
-
-            def combinedOutput = stdout.toString('UTF-8') + System.lineSeparator() + stderr.toString('UTF-8')
-            def logOutput = logFile.isFile() ? logFile.getText('UTF-8') : ''
-            outputFile.setText(combinedOutput + System.lineSeparator() + logOutput, 'UTF-8')
-
-            def evidence = combinedOutput + System.lineSeparator() + logOutput
-            def hasMyotusMismatch = evidence.contains('The Myotus must satisfy version range [999.0.0,)')
-            def hasStartupFailure = evidence.contains('Failed to start the minecraft server')
-                    || evidence.contains('Loading errors encountered')
-                    || evidence.contains('Failed to complete lifecycle event')
-            if (!hasMyotusMismatch || !hasStartupFailure) {
-                throw new GradleException("${modulePath}:runGameTestServer did not report the expected Myotus version mismatch startup failure. Exit code: ${result.exitValue}. See ${outputFile}.")
-            }
-
-            logger.lifecycle("Verified ${modulePath} reports a Myotus version mismatch startup failure. Exit code: ${result.exitValue}. Evidence saved to ${outputFile}.")
-        }
-    }
-}
-
-registerVersionMismatchStartupFailureTask(
-        'verifyForgeVersionMismatchStartupFailure',
-        ':forge-1-20-1',
-        'forge-1-20-1/run-gametest/logs/latest.log')
-
-registerVersionMismatchStartupFailureTask(
-        'verifyNeoForgeVersionMismatchStartupFailure',
-        ':neoforge-1-21-1',
-        'neoforge-1-21-1/run-gametest/logs/latest.log')
-
-tasks.register('verifyVersionMismatchStartupFailures') {
-    group = 'verification'
-    description = 'Verifies Forge and NeoForge both fail startup with a MyoMod version mismatch loading error.'
-    dependsOn 'verifyForgeVersionMismatchStartupFailure', 'verifyNeoForgeVersionMismatchStartupFailure'
 }

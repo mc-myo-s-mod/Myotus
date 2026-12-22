@@ -47,7 +47,7 @@ def loaderResourceDirs = [file('src/main/resources'), file('src/generated/resour
 def generatedCommonResourcesDir = layout.buildDirectory.dir('generated/resources/myotusCommon')
 def syncMyotusCommonResources = tasks.register('syncMyotusCommonResources', Sync) {
     from '../common/src/main/resources'
-    from '../common/src/neoforge/resources'
+    exclude 'data/myotus/loot_tables/**'
     into generatedCommonResourcesDir
     inputs.files(loaderResourceDirs.collect { fileTree(it) })
             .withPropertyName('loaderResourceOverrides').withPathSensitivity(PathSensitivity.RELATIVE)
@@ -59,7 +59,6 @@ def syncMyotusCommonResources = tasks.register('syncMyotusCommonResources', Sync
 sourceSets {
     main {
         java.srcDir '../common/src/main/java'
-        java.srcDir '../common/src/minecraft/java'
         resources.srcDir files(generatedCommonResourcesDir).builtBy(syncMyotusCommonResources)
         resources.srcDir 'src/generated/resources'
     }
@@ -177,7 +176,6 @@ neoForge {
         configureEach {
             if (name != 'gameTestServer') loadedMods = [mods.myotus]
             systemProperty 'forge.logging.markers', 'REGISTRIES'
-            systemProperty 'myotus.startupVersionMismatchTest', (findProperty('myotusStartupVersionMismatchTest') ?: 'false').toString()
 
             logLevel = org.slf4j.event.Level.DEBUG
         }

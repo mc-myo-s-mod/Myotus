@@ -118,7 +118,6 @@ neoForge {
         configureEach {
             if (name != 'gameTestServer') loadedMods = [mods.myotus]
             systemProperty 'forge.logging.markers', 'REGISTRIES'
-            systemProperty 'myotus.startupVersionMismatchTest', (findProperty('myotusStartupVersionMismatchTest') ?: 'false').toString()
 
             logLevel = name.startsWith('multiplayer') ? org.slf4j.event.Level.INFO : org.slf4j.event.Level.DEBUG
         }

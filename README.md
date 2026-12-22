@@ -18,7 +18,20 @@ The root Gradle 8.14 build includes `common`, Forge 1.20.1, NeoForge 1.21.1, and
 
 The Forge 1.20.1 and NeoForge 1.21.1 wrappers also work from their module directories: they use the parent settings and select that module's tasks. The 26.1.2 directory remains a native standalone Gradle build; keep it as a separate IntelliJ Gradle link for the real 26.1.2 source model. The root proxy is only a task entry point.
 
-Shared code without Minecraft dependencies lives in `common/src/main/java`. Shared code that uses Minecraft or AE2 types lives in `common/src/minecraft/java` and is compiled by each loader module against its own dependencies. Shared NeoForge resources live in `common/src/neoforge/resources`; Forge retains its version-specific resource paths. Loader resources override common resources by whole file.
+The shared source tree has four roots:
+
+| Path under `common/src` | Contents |
+| --- | --- |
+| `main/java` | Java 17 logic without Minecraft or AE2 dependencies |
+| `main/resources` | Shared assets, guides and data, including both loot table directory names |
+| `test/java` | Unit tests for shared logic |
+| `gameTest/resources` | Fixtures for the development-only GameTest mod |
+
+Minecraft, AE2 and optional-mod bindings live in each version's `src/main/java`.
+Loader resources override shared files at the same path. Resource sync packages
+`data/myotus/loot_tables/` on Forge 1.20.1 and `data/myotus/loot_table/` on
+NeoForge 1.21.1 and 26.1.2. Forge uses its own scrollbar textures; the two
+NeoForge versions share the textures in `common/src/main/resources`.
 
 ## Experience-fluid conversion
 
