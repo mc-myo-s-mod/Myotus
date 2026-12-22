@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.Scrollbar;
 import appeng.menu.slot.AppEngSlot;
+import me.myogoo.myotus.Myotus;
 import me.myogoo.myotus.menu.MyoSlotSemantics;
 import me.myogoo.myotus.menu.TerminalUpgradeHelper;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,8 +28,10 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     private static final int SLOT_SIZE = 18;
     private static final int PADDING = 7;
     private static final int SLOT_COUNT = 5;
-    private static final int SCROLLBAR_WIDTH = 7;
-    private static final int SCROLLBAR_INSET = 2;
+    private static final int SCROLLBAR_GUTTER = 5;
+    private static final int TRACK_HEIGHT = SLOT_SIZE * SLOT_COUNT;
+    private static final Blitter TRACK = Blitter.texture(
+            Myotus.makeId("textures/gui/terminal_upgrade_scroll_track.png"), 7, TRACK_HEIGHT);
 
     private static final int PANEL_WIDTH = 2 * PADDING + SLOT_SIZE;
     private static final int PANEL_HEIGHT = PADDING + (SLOT_SIZE * SLOT_COUNT) + PADDING;
@@ -46,12 +49,18 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     private boolean slotsHidden = false;
 
     private final List<Slot> upgradeSlots;
-    private final Scrollbar scrollbar = new Scrollbar(Scrollbar.SMALL);
+    private final Scrollbar scrollbar = new Scrollbar(createScrollbarStyle());
+
+    private static Scrollbar.Style createScrollbarStyle() {
+        var texture = Myotus.makeId("textures/gui/terminal_upgrade_scroll_handle.png");
+        var handle = Blitter.texture(texture, 7, 15).src(0, 0, 7, 15);
+        return new Scrollbar.Style(7, 15, texture, handle, handle);
+    }
 
     public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth, boolean isAe2WtlibScreen) {
         this.upgradeSlots = menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT);
         scrollbar.setCaptureMouseWheel(false);
-        scrollbar.setHeight(SLOT_COUNT * SLOT_SIZE - 2);
+        scrollbar.setHeight(TRACK_HEIGHT - 2);
         scrollbar.setRange(0, Math.max(0, upgradeSlots.size() - SLOT_COUNT), 1);
         setPosition(new Point(terminalScreenWidth, 0));
         configureUpgradeSlots(menu);
@@ -159,15 +168,22 @@ public class TerminalUpgradePanel implements ICompositeWidget {
         for (int i = 0; i < SLOT_COUNT; i++) {
             int srcY = i == 0 ? 0 : PADDING;
             int height = SLOT_SIZE + (i == 0 || i == SLOT_COUNT - 1 ? PADDING : 0);
-            BACKGROUND.src(0, srcY, PANEL_WIDTH, height).dest(left, top).blit(guiGraphics);
+            if (scrolling()) {
+                // Extend the flat strip before AE2's right border without stretching the slot or corners.
+                int edge = PANEL_WIDTH - PADDING;
+                BACKGROUND.src(0, srcY, edge, height).dest(left, top).blit(guiGraphics);
+                BACKGROUND.src(edge, srcY, 1, height).dest(left + edge, top, SCROLLBAR_GUTTER, height).blit(guiGraphics);
+                BACKGROUND.src(edge, srcY, PADDING, height).dest(left + edge + SCROLLBAR_GUTTER, top).blit(guiGraphics);
+            } else {
+                BACKGROUND.src(0, srcY, PANEL_WIDTH, height).dest(left, top).blit(guiGraphics);
+            }
             top += height;
         }
 
         if (scrolling()) {
             Rect2i track = scrollbar.getBounds();
-            guiGraphics.fill(screenOrigin.getX() + track.getX(), screenOrigin.getY() + track.getY(),
-                    screenOrigin.getX() + track.getX() + SCROLLBAR_WIDTH,
-                    screenOrigin.getY() + track.getY() + track.getHeight(), 0xff363636);
+            TRACK.dest(screenOrigin.getX() + track.getX(), screenOrigin.getY() + track.getY() - 1,
+                    track.getWidth(), track.getHeight() + 2).blit(guiGraphics);
         }
     }
 
@@ -249,7 +265,7 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     }
 
     public int getPanelWidth() {
-        return PANEL_WIDTH + (scrolling() ? SCROLLBAR_WIDTH - SCROLLBAR_INSET : 0);
+        return PANEL_WIDTH + (scrolling() ? SCROLLBAR_GUTTER : 0);
     }
 
     private boolean scrolling() {
@@ -257,6 +273,6 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     }
 
     private void positionScrollbar() {
-        scrollbar.setPosition(new Point(x + PANEL_WIDTH - SCROLLBAR_INSET, y + PADDING + 1));
+        scrollbar.setPosition(new Point(x + PANEL_WIDTH - PADDING + 1, y + PADDING + 1));
     }
 }
