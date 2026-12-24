@@ -107,6 +107,11 @@ public abstract class AbstractTerminalModuleWidget implements ICompositeWidget {
     public final boolean isMoving() { return movement.isMoving(); }
     public final boolean isDragging() { return movement.isDragging(); }
 
+    /** Set false to suppress hover and drag highlighting without disabling movement or snap guides. */
+    public final void setHandleHighlightEnabled(boolean enabled) {
+        movement.handleHighlightEnabled = enabled;
+    }
+
     protected boolean canStartDrag(Point mouse) { return mouse.getY() < getY() + dragHandleHeight(); }
 
     protected boolean isSnapBypassed() {

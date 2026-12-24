@@ -32,6 +32,7 @@
   "gui.myotus.terminal_module.reset_positions": "위치 초기화",
   "gui.myotus.terminal_module.animate_movement": "패널 이동 애니메이션",
   "gui.myotus.terminal_module.snap_movement": "패널 스냅 정렬",
+  "gui.myotus.terminal_module.highlight_handle": "패널 손잡이 파란색 강조",
   "key.categories.myotus": "myotus",
   "key.category.myotus.myotus": "myotus",
   "gui.myotus.config.upgrade_terminal_panel.show": "업그레이드 터미널 패널 표시",

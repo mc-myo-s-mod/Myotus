@@ -38,5 +38,6 @@
   "gui.myotus.terminal_module.reset_positions": "重置位置",
   "gui.myotus.terminal_module.animate_movement": "启用面板移动动画",
   "gui.myotus.terminal_module.snap_movement": "吸附面板边缘",
+  "gui.myotus.terminal_module.highlight_handle": "高亮显示面板拖动手柄",
   "message.myotus.terminal_upgrades_pending": "部分终端升级仍安全保存在原存储中。请腾出物品栏空间或恢复缺失的附属模组，然后重新打开此终端。"
 }

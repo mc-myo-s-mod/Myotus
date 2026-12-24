@@ -37,6 +37,11 @@ final class PanelMovement {
     private List<PanelRect> snapTargets = List.of();
     private Predicate<PanelRect> canPlace = bounds -> true;
     boolean visible = true;
+    boolean handleHighlightEnabled = true;
+
+    boolean shouldHighlightHandle(boolean hovered) {
+        return handleHighlightEnabled && (hovered || isDragging());
+    }
 
     PanelMovement(int width, int height, BooleanSupplier animateMovement, LongSupplier nanoTime,
             BooleanSupplier snapMovement) {

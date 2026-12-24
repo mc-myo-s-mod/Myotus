@@ -70,6 +70,7 @@ public final class MyotusConfig {
         public final ModConfigSpec.BooleanValue showViewCellSlots;
         public final ModConfigSpec.BooleanValue animatePanelMovement;
         public final ModConfigSpec.BooleanValue snapPanelMovement;
+        public final ModConfigSpec.BooleanValue highlightPanelHandle;
         public final ModConfigSpec.EnumValue<TerminalWidthMode> terminalWidthMode;
 
         private Client() {
@@ -93,6 +94,9 @@ public final class MyotusConfig {
             snapPanelMovement = builder
                     .comment("Snap dragged module panels to nearby terminal and module edges.")
                     .define("snapPanelMovement", true);
+            highlightPanelHandle = builder
+                    .comment("Highlight the top handle in blue when hovering or dragging a floating panel.")
+                    .define("highlightPanelHandle", true);
             builder.pop();
 
             builder.push("terminal");

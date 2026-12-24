@@ -74,6 +74,14 @@ abstract class PanelState {
         requestLayout();
     }
 
+    /**
+     * Allow the standard hover and drag highlight for this panel (default true).
+     * False suppresses it even when enabled globally. Dragging and snap guides are unaffected.
+     */
+    public final void setHandleHighlightEnabled(boolean enabled) {
+        movement.handleHighlightEnabled = enabled;
+    }
+
     public final void setCollapsedSize(int width, int height) {
         tab = PanelPlacement.fixed(width, height);
         requestLayout();

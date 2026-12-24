@@ -14,6 +14,8 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
     private AECheckbox showUpgradePanelButtonCheckbox;
     private AECheckbox animatePanelMovementCheckbox;
     private AECheckbox snapPanelMovementCheckbox;
+    private AECheckbox highlightPanelHandleCheckbox;
+
     @Override
     public void buildTab(WidgetContainer widgets, AEBaseScreen<?> screen) {
         showUpgradePanelButtonCheckbox = widgets.addCheckbox("show_upgrade_panel_button",
@@ -35,6 +37,8 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
                 Component.translatable("gui.myotus.terminal_module.animate_movement"), this::save);
         snapPanelMovementCheckbox = widgets.addCheckbox("snap_panel_movement",
                 Component.translatable("gui.myotus.terminal_module.snap_movement"), this::save);
+        highlightPanelHandleCheckbox = widgets.addCheckbox("highlight_panel_handle",
+                Component.translatable("gui.myotus.terminal_module.highlight_handle"), this::save);
         updateState();
     }
 
@@ -48,6 +52,9 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
         if (snapPanelMovementCheckbox != null) {
             snapPanelMovementCheckbox.setSelected(MyotusClientConfig.CLIENT.snapPanelMovement.get());
         }
+        if (highlightPanelHandleCheckbox != null) {
+            highlightPanelHandleCheckbox.setSelected(MyotusClientConfig.CLIENT.highlightPanelHandle.get());
+        }
     }
 
     protected void save() {
@@ -59,6 +66,9 @@ public class MyotusConfigScreen implements MyoConfigTabScreen {
         }
         if (snapPanelMovementCheckbox != null) {
             MyotusClientConfig.CLIENT.snapPanelMovement.set(snapPanelMovementCheckbox.isSelected());
+        }
+        if (highlightPanelHandleCheckbox != null) {
+            MyotusClientConfig.CLIENT.highlightPanelHandle.set(highlightPanelHandleCheckbox.isSelected());
         }
         MyotusClientConfig.CLIENT.get().save();
         updateState();

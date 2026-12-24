@@ -38,6 +38,26 @@ class PanelGroupTest {
     };
 
     @Test
+    void handleHighlightIsLocalAndIndependentOfDragging() {
+        Probe custom = attach("custom", at(10, 10));
+        Probe standard = attach("standard", at(180, 10));
+        layout();
+        assertTrue(custom.movement.shouldHighlightHandle(true));
+        assertFalse(custom.movement.shouldHighlightHandle(false));
+        custom.setHandleHighlightEnabled(false);
+        assertFalse(custom.movement.shouldHighlightHandle(true));
+        assertTrue(standard.movement.shouldHighlightHandle(true));
+        assertTrue(group.mouseDown(16, 12, 0));
+        assertTrue(group.mouseDrag(30, 25, 0, false));
+        assertTrue(custom.isDragging());
+        assertFalse(custom.movement.shouldHighlightHandle(false));
+        custom.setHandleHighlightEnabled(true);
+        assertTrue(custom.movement.shouldHighlightHandle(false));
+        assertTrue(group.mouseUp(30, 25, 0));
+        assertFalse(custom.movement.shouldHighlightHandle(false));
+    }
+
+    @Test
     void overlapSelectsFrontPanelAndClickRaisesPanelForTheNextHit() {
         Probe lower = attach("lower", at(10, 10));
         Probe upper = attach("upper", at(30, 10));

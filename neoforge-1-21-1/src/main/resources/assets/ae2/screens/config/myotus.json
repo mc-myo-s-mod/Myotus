@@ -50,6 +50,11 @@
       "left": 10,
       "top": 170,
       "width": 180
+    },
+    "highlight_panel_handle": {
+      "left": 10,
+      "top": 190,
+      "width": 180
     }
   }
 }

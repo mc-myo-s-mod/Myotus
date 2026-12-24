@@ -24,7 +24,8 @@ class TerminalPanelPositionConfigTest {
     @Test
     void movementOptionsDefaultToTrueAndRoundTripThroughToml(@TempDir Path directory) {
         Path file = directory.resolve("myotus-client.toml");
-        for (var setting : List.of(MyotusClientConfig.CLIENT.animatePanelMovement, MyotusClientConfig.CLIENT.snapPanelMovement)) {
+        for (var setting : List.of(MyotusClientConfig.CLIENT.animatePanelMovement,
+                MyotusClientConfig.CLIENT.snapPanelMovement, MyotusClientConfig.CLIENT.highlightPanelHandle)) {
             assertTrue(setting.getDefault());
             assertTrue(MyotusClientConfig.CLIENT.get().getSpec().<ForgeConfigSpec.ValueSpec>get(setting.getPath()).test(true));
             assertTrue(MyotusClientConfig.CLIENT.get().getSpec().<ForgeConfigSpec.ValueSpec>get(setting.getPath()).test(false));
@@ -66,6 +67,7 @@ class TerminalPanelPositionConfigTest {
         }
         boolean showViewCells = MyotusClientConfig.CLIENT.showViewCellSlots.get();
         boolean snapMovement = MyotusClientConfig.CLIENT.snapPanelMovement.get();
+        boolean highlightHandle = MyotusClientConfig.CLIENT.highlightPanelHandle.get();
         Path addonFile = directory.resolve("addon-client.toml");
         try (var addonFileConfig = CommentedFileConfig.builder(addonFile, TomlFormat.instance()).sync().build()) {
             assertThrows(NullPointerException.class,
@@ -83,9 +85,11 @@ class TerminalPanelPositionConfigTest {
             }
             addonOption.set(false);
             addonSpec.save();
+            MyotusClientConfig.CLIENT.highlightPanelHandle.set(false);
             MyotusClientConfig.CLIENT.resetPanelPositions();
             assertEquals(showViewCells, MyotusClientConfig.CLIENT.showViewCellSlots.get());
             assertEquals(snapMovement, MyotusClientConfig.CLIENT.snapPanelMovement.get());
+            assertFalse(MyotusClientConfig.CLIENT.highlightPanelHandle.get());
             for (var position : addonPositions) {
                 assertEquals(List.of(), position.get());
                 verify(position).save();
@@ -98,6 +102,7 @@ class TerminalPanelPositionConfigTest {
                 assertFalse(reloaded.<Boolean>get(addonOption.getPath()));
             }
         } finally {
+            MyotusClientConfig.CLIENT.highlightPanelHandle.set(highlightHandle);
             registeredPositions.removeAll(addonPositions);
             addonSpec.setConfig(null);
             if (!configWasLoaded) {

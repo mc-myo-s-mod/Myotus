@@ -28,7 +28,8 @@ class TerminalPanelPositionConfigTest {
     @Test
     void movementOptionsDefaultToTrueAndRoundTripThroughToml(@TempDir Path directory) {
         Path file = directory.resolve("myotus-client.toml");
-        for (var setting : List.of(MyotusConfig.CLIENT.animatePanelMovement, MyotusConfig.CLIENT.snapPanelMovement)) {
+        for (var setting : List.of(MyotusConfig.CLIENT.animatePanelMovement,
+                MyotusConfig.CLIENT.snapPanelMovement, MyotusConfig.CLIENT.highlightPanelHandle)) {
             assertTrue(setting.getDefault());
             assertTrue(setting.getSpec().test(true));
             assertTrue(setting.getSpec().test(false));
@@ -78,6 +79,7 @@ class TerminalPanelPositionConfigTest {
         }
         boolean showViewCells = MyotusConfig.CLIENT.showViewCellSlots.get();
         boolean snapMovement = MyotusConfig.CLIENT.snapPanelMovement.get();
+        boolean highlightHandle = MyotusConfig.CLIENT.highlightPanelHandle.get();
         Path addonFile = directory.resolve("addon-client.toml");
         try {
             assertThrows(NullPointerException.class,
@@ -94,9 +96,11 @@ class TerminalPanelPositionConfigTest {
             }
             addonOption.set(false);
             addonSpec.save();
+            MyotusConfig.CLIENT.highlightPanelHandle.set(false);
             MyotusConfig.CLIENT.resetPanelPositions();
             assertEquals(showViewCells, MyotusConfig.CLIENT.showViewCellSlots.get());
             assertEquals(snapMovement, MyotusConfig.CLIENT.snapPanelMovement.get());
+            assertFalse(MyotusConfig.CLIENT.highlightPanelHandle.get());
             for (var position : addonPositions) {
                 assertEquals(List.of(), position.get());
                 verify(position).save();
@@ -109,6 +113,7 @@ class TerminalPanelPositionConfigTest {
                 assertFalse(reloaded.<Boolean>get(addonOption.getPath()));
             }
         } finally {
+            MyotusConfig.CLIENT.highlightPanelHandle.set(highlightHandle);
             registeredPositions.removeAll(addonPositions);
             addonConfigs.unloadConfigs(ModConfig.Type.CLIENT);
             if (!configWasLoaded) {

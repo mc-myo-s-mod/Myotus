@@ -35,28 +35,36 @@ class AbstractTerminalModuleWidgetTest {
         when(graphics.pose()).thenReturn(pose);
         for (boolean animate : new boolean[]{true, false}) {
             var widget = new AbstractTerminalModuleWidget(40, 30, () -> animate, clock::get, () -> false) {
-                float renderedOffset;
+                float renderedX, renderedY;
 
                 @Override
                 protected void drawPanelBackground(GuiGraphicsExtractor graphics) {
-                    renderedOffset = pose.m20();
+                    renderedX = pose.m20();
+                    renderedY = pose.m21();
                 }
             };
             clock.set(0);
             widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 150), bounds -> bounds.getX() <= 60);
             assertTrue(widget.onMouseDown(new Point(2, 2), 0));
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(-1f, widget.renderedY);
+            assertEquals(0, widget.getBounds().getY());
+            assertEquals(0f, pose.m21());
             assertTrue(widget.onMouseDrag(new Point(102, 2), 0));
             clock.set(20_000_000L);
             widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
             assertEquals(100, widget.getBounds().getX());
-            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            assertEquals(animate ? -0.625f : 0f, widget.renderedX);
+            assertEquals(-1f, widget.renderedY);
             assertEquals(0f, pose.m20());
+            assertEquals(0f, pose.m21());
             assertTrue(widget.onMouseUp(Point.ZERO, 0));
             widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
-            assertEquals(animate ? -0.625f : 0f, widget.renderedOffset);
+            assertEquals(animate ? -0.625f : 0f, widget.renderedX);
+            assertEquals(0f, widget.renderedY);
             clock.set(40_000_000L);
             widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
-            assertEquals(0f, widget.renderedOffset);
+            assertEquals(0f, widget.renderedX);
         }
     }
 

@@ -32,6 +32,7 @@
   "gui.myotus.terminal_module.reset_positions": "Reset Positions",
   "gui.myotus.terminal_module.animate_movement": "Animate panel movement",
   "gui.myotus.terminal_module.snap_movement": "Snap panel edges",
+  "gui.myotus.terminal_module.highlight_handle": "Highlight panel drag handle",
   "key.categories.myotus": "Myotus",
   "key.category.myotus.myotus": "Myotus",
   "gui.myotus.config.upgrade_terminal_panel.show": "Show Upgrade Terminal Panel",

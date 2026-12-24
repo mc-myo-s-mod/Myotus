@@ -146,8 +146,17 @@ PanelPlacement rightOnly = context -> {
   재사용할 수 있다. 콘텐츠는 직접 영역 안에 그린다. 뒤에 있는 패널은 호버 좌표 대신 화면 밖 좌표를 받는다.
 - 왼쪽 버튼으로 상단 5px를 드래그한다. `dragHandleHeight()` 또는 `canStartDrag(x,y)`를
   재정의해 검색창·접기 버튼을 핸들에서 제외한다. 클릭한 패널이 맨 앞으로 올라온다.
+  손잡이를 잡고 있는 동안 패널만 GUI 좌표 기준 1px 위에 그린다. `bounds()`와 드롭 위치는
+  그대로이므로 애드온에서 별도로 좌표를 보정할 필요가 없다.
   `myotus-client.toml`의 `snapPanelMovement`, `animatePanelMovement` 설정을 ATM과 공유하고
   Shift를 누르면 이동 중 스냅이 해제된다. 드롭할 수 없는 곳에서는 가능한 위치를 미리 보여준다.
+- 자체 헤더를 그리는 모드는 `FloatingPanel` 또는 `AbstractTerminalModuleWidget` 생성자에서
+  `setHandleHighlightEnabled(false)`를 호출해 해당 인스턴스의 손잡이 강조만 끌 수 있다.
+  마우스를 올리거나 드래그할 때 파란 줄이 표시되지 않으며 이동, 스냅, 드롭 미리보기는 유지된다.
+  기본값인 `true`로 되돌리면 다시 사용자의 Myotus 설정을 따른다. 다른 패널의 설정은 바뀌지 않는다.
+- Myotus 설정 탭에서 **패널 손잡이 파란색 강조**를 끄면 마우스를 올리거나 드래그할 때
+  상단 손잡이 색이 바뀌지 않는다. `[terminalModules]`의 `highlightPanelHandle`은 기본값이
+  `true`이며, 드래그 동작과 스냅 정렬선에는 영향을 주지 않는다.
 - 패널 내부는 클릭이 원본 GUI로 전파되지 않는다. `mouseDown`, `mouseDrag`, `mouseUp`,
   `mouseScroll`에 필요한 동작만 추가한다. 밖에서 놓아도 누른 패널이 릴리스를 받는다.
   누른 뒤 접히더라도 캡처된 버튼의 `mouseUp`이 정리용으로 올 수 있으므로 실제 액션은

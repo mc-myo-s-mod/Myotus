@@ -19,6 +19,7 @@ public class MyotusClientConfig {
         public final ForgeConfigSpec.BooleanValue showViewCellSlots;
         public final ForgeConfigSpec.BooleanValue animatePanelMovement;
         public final ForgeConfigSpec.BooleanValue snapPanelMovement;
+        public final ForgeConfigSpec.BooleanValue highlightPanelHandle;
         public final ForgeConfigSpec.EnumValue<TerminalWidthMode> terminalWidthMode;
 
         Client() {
@@ -42,6 +43,9 @@ public class MyotusClientConfig {
             snapPanelMovement = builder
                     .comment("Snap dragged module panels to nearby terminal and module edges.")
                     .define("snapPanelMovement", true);
+            highlightPanelHandle = builder
+                    .comment("Highlight the top handle in blue when hovering or dragging a floating panel.")
+                    .define("highlightPanelHandle", true);
             builder.pop();
 
             builder.push("terminal");

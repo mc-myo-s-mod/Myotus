@@ -2,6 +2,7 @@ package me.myogoo.myotus.api.client;
 
 import appeng.client.gui.style.Blitter;
 import appeng.client.gui.style.TextureTransform;
+import me.myogoo.myotus.config.MyotusConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.Rect2i;
@@ -66,7 +67,7 @@ final class PanelDrawing {
         }
         float dx = animate ? motion.offsetX(now) : 0;
         float dy = animate ? motion.offsetY(now) : 0;
-        boolean translated = dx != 0 || dy != 0;
+        boolean translated = dragging || dx != 0 || dy != 0;
         if (translated) {
             graphics.pose().pushPose();
             graphics.pose().translate(dx, dy, 0);
@@ -75,6 +76,8 @@ final class PanelDrawing {
             if (dragging) {
                 graphics.fill(bounds.x() - 1, bounds.y(), bounds.right() + 3, bounds.bottom() + 4, 0x20000000);
                 graphics.fill(bounds.x(), bounds.y() + 1, bounds.right() + 2, bounds.bottom() + 3, 0x38000000);
+                // Lift only the held panel, leaving its shadow and drop target in place.
+                graphics.pose().translate(0, -1, 0);
             }
             contents.run();
             if (graphics != null) highlight(graphics, state, hoverHandle);
@@ -89,10 +92,15 @@ final class PanelDrawing {
         drawOutline(graphics, px, py, width, height, TerminalPanelMotion.previewColor(0xaa, opacity));
     }
 
+    private static boolean highlightHandle() {
+        var config = MyotusConfig.CLIENT;
+        return config.get().isLoaded() ? config.highlightPanelHandle.get() : config.highlightPanelHandle.getDefault();
+    }
+
     private static void highlight(GuiGraphics graphics, PanelMovement state, boolean hoverHandle) {
         var bounds = state.bounds();
         int bx = bounds.x(), by = bounds.y(), bw = bounds.width(), bh = bounds.height();
-        if (bw > 18 && (state.isDragging() || hoverHandle)) {
+        if (bw > 18 && state.shouldHighlightHandle(hoverHandle) && highlightHandle()) {
             graphics.fill(bx + 9, by + 2, bx + bw - 9, by + 3, 0xff55b6e8);
             graphics.fill(bx + 9, by + 3, bx + bw - 9, by + 4, 0xffd2f2ff);
         }
