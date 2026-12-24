@@ -196,7 +196,9 @@ neoForge {
 
 dependencies {
     // Optional recipe-viewer bridges; no viewer is required at runtime.
-    compileOnly('mezz.jei:jei-26.1.2-common-api:29.46.0.108') { transitive = false }
+    def jeiApi = 'mezz.jei:jei-26.1.2-common-api:29.46.0.108'
+    compileOnly(jeiApi) { transitive = false }
+    testImplementation(jeiApi) { transitive = false }
     compileOnly('maven.modrinth:pf-emi:N2tHzL14') { transitive = false }
     compileOnly('me.shedaniel:RoughlyEnoughItems-neoforge:26.1.819') { transitive = false }
     compileOnly('me.shedaniel.cloth:cloth-config-neoforge:26.1.154') { transitive = false }

@@ -16,6 +16,10 @@
     "inventorysorter.InventorySorterServerMixin"
   ],
   "client": [
+    "jei.RecipeTransferServiceMixin",
+    "jei.RecipeTransferUtilMixin",
+    "emi.RecipeDisplayMixin",
+    "emi.RecipeFillButtonWidgetMixin",
     "inventorysorter.InventorySorterClientMixin",
     "ipn.GeneralInventoryActionsMixin",
     "ipn.ContainerScreenEventHandlerMixin",

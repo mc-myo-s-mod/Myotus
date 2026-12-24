@@ -62,6 +62,30 @@ class TerminalModuleRecipeTransfersTest {
     }
 
     @Test
+    void buttonDiscoveryNeedsAnInstalledTargetButNotAKeyOrIngredients() {
+        var fixture = new Fixture();
+        var card = card();
+        var target = fixture.target(card);
+        try (var helper = mockStatic(TerminalUpgradeHelper.class);
+                var key = mockStatic(TerminalModuleTransferKey.class)) {
+            helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of(card));
+            assertTrue(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
+            assertNull(TerminalModuleRecipeTransfers.getTargetScreen(fixture.screen));
+            key.when(TerminalModuleTransferKey::isDown).thenReturn(true);
+            assertSame(fixture.screen, TerminalModuleRecipeTransfers.getTargetScreen(fixture.screen));
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, null));
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(null, fixture.recipe));
+            player.containerMenu = mock(MEStorageMenu.class);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
+            player.containerMenu = fixture.menu;
+            helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of());
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
+            verify(target, never()).getError(any(), any());
+            verify(target, never()).transfer(any(), any(), anyBoolean());
+        }
+    }
+
+    @Test
     void soleCompatibleTargetIsAutomaticAndDryRunNeverTransfers() {
         var fixture = new Fixture();
         var card = card();
