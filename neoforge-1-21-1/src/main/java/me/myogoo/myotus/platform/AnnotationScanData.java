@@ -1,20 +1,35 @@
 package me.myogoo.myotus.platform;
 
+import me.myogoo.myotus.Myotus;
 import me.myogoo.myotus.util.reflect.annotation.AnnotationScanner.ScannedAnnotation;
+import me.myogoo.ssec.api.command.SSCommand;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforgespi.language.ModFileScanData;
 import net.neoforged.neoforgespi.language.ModFileScanData.AnnotationData;
+import org.objectweb.asm.Type;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
 
 public final class AnnotationScanData {
+    private static final Type SSEC_COMMAND = Type.getType(SSCommand.class);
+
     private AnnotationScanData() {
     }
 
     public static Stream<ScannedAnnotation> getAnnotations() {
-        return ModList.get().getAllScanData().stream()
-                .flatMap(scanData -> scanData.getAnnotations().stream())
+        return ModList.get().getAllScanData().stream().flatMap(AnnotationScanData::annotationsIn);
+    }
+
+    static Stream<ScannedAnnotation> annotationsIn(ModFileScanData file) {
+        // Other SSEC hosts own their command trees. Unrelated integration markers still apply globally.
+        boolean ownsCommands = file.getIModInfoData().stream()
+                .flatMap(info -> info.getMods().stream())
+                .anyMatch(mod -> Myotus.MODID.equals(mod.getModId()) || mod.getDependencies().stream()
+                        .anyMatch(dependency -> Myotus.MODID.equals(dependency.getModId())));
+        return file.getAnnotations().stream()
+                .filter(annotation -> ownsCommands || !SSEC_COMMAND.equals(annotation.annotationType()))
                 .map(AnnotationScanData::wrap);
     }
 
