@@ -10,9 +10,9 @@ These are build inputs from the linked `gradle.properties` files, not a claim th
 
 | Module | Minecraft | Loader build | Java | AE2 build | Myotus version |
 | --- | --- | --- | --- | --- | --- |
-| [forge-1-20-1](forge-1-20-1/gradle.properties) | 1.20.1 | Forge 47.4.17 | 17 | 15.4.10 | 15.1.2-SNAPSHOT |
-| [neoforge-1-21-1](neoforge-1-21-1/gradle.properties) | 1.21.1 | NeoForge 21.1.219 | 21 | 19.2.17 | 19.2.1-SNAPSHOT |
-| [neoforge-26-1-2](neoforge-26-1-2/gradle.properties) | 26.1.2 | NeoForge 26.1.2.97 | 25 | 26.1.10-beta | 26.0.2-SNAPSHOT |
+| [forge-1-20-1](forge-1-20-1/gradle.properties) | 1.20.1 | Forge 47.4.17 | 17 | 15.4.10 | [15.2.0](docs/releases/1.20.1-15.2.0.md) |
+| [neoforge-1-21-1](neoforge-1-21-1/gradle.properties) | 1.21.1 | NeoForge 21.1.219 | 21 | 19.2.17 | [19.2.0](docs/releases/1.21.1-19.2.0.md) |
+| [neoforge-26-1-2](neoforge-26-1-2/gradle.properties) | 26.1.2 | NeoForge 26.1.2.97 | 25 | 26.1.10-beta | [26.2.0](docs/releases/26.1.2-26.2.0.md) |
 
 The root Gradle 8.14 build includes `common`, Forge 1.20.1, NeoForge 1.21.1, and a NeoForge 26.1.2 proxy project. Root `build` builds all three mod versions; 26.1.2 tasks are forwarded to the module's Gradle 9.2.1 wrapper, which selects Java 25. Run the root build itself on Java 17 or 21, not Java 25.
 
@@ -128,10 +128,10 @@ checks. Other sorting mods, such as Quark and ClientSort, are not covered.
 
 ## Developer documentation
 
-- [Quickstart](openwiki/quickstart.md): dependencies, runtime metadata, and first API calls.
-- [API reference](openwiki/api.md): actual methods, examples, and limitations.
-- [Architecture and lifecycle](openwiki/architecture.md): bootstrap order, sides, resource precedence, and version differences.
-- [Build and verification](openwiki/workflows.md): compile, tests, datagen, runtime checks, and local publishing.
+- [Compile against a local build](#compile-against-a-local-build) and [public entry points](#public-entry-points).
+- [Floating GUI](docs/floating-gui.md): placement, persistence and client input.
+- [Terminal width mode](docs/terminal-width-mode.md): sizing and wide screen styles.
+- [Build and verification](#build): wrappers, GameTests and client smoke checks.
 
 ## Public entry points
 
@@ -160,7 +160,7 @@ boolean payable = plan.canPay(); // true: 30 player + 40 fluid + 5 Applied Exper
 | `MyotusAPI.Client.Widgets` | Client-only key-binding button factories |
 | `MyotusAPI.network()` / `api.wt.AddTerminalEvent` | Forge 1.20.1-only networking and AE2WTLib registration hooks |
 
-Register runtime contributions after Myotus initialization. `tryGet()` reports current state; it does not defer a callback until initialization. Keep config tabs, widgets, and optional-mod class references in appropriately isolated code. See the [lifecycle rules](openwiki/architecture.md#bootstrap-and-registration-order).
+Register runtime contributions after Myotus initialization. `tryGet()` reports current state; it does not defer a callback until initialization. Keep config tabs, widgets, and optional-mod class references in appropriately isolated code.
 
 On all three version lines, commands use the standalone SSEC library.
 **Breaking change for command addons:** `MyotusAPI.commands()`, `IMyotusAPI.commands()`,
@@ -169,13 +169,23 @@ and the legacy `@MyoCommand`, `@MyoExecute`, `@MyoArgument`, `@MyoAlias`, and
 `me.myogoo.ssec.api.command.SSCommand`, `SSCExecute`, `SSCArgument`, `SSCAlias`,
 and `SSCPermission`, with `me.myogoo.ssec.api.command.permission.PermissionLevel`.
 Register argument adapters through `me.myogoo.ssec.command.CommandRegistrar`.
+The old command helper types and `MyoDebug` are no longer part of the API.
+
+Myotus discovers `@SSCommand` in its own mod file and mod files that declare a
+dependency on `myotus` in loader metadata. It does not register commands from
+unrelated mods that happen to bundle SSEC. A mod file containing multiple mod
+IDs is scanned once if any one of them qualifies.
 
 Source builds resolve `me.myogoo:ssec-commands-<mc>:<mc>+0.1` from Maven Central.
 Forge 1.20.1 uses the Mojang-mapped `dev` classifier for development and embeds the SRG main JAR.
 Players do not install SSEC separately.
 The embedded dependency still accepts `1.0.0` so older mods bundling the same command API can load alongside Myotus.
 
-### Terminal module addons (x.3 snapshots)
+### Terminal module addons
+
+The module API first ships in 15.2.0 / 19.2.0 / 26.2.0. If you used a development
+build, check both your Gradle dependency and your loader's version range. A minimum
+of `x.3.x-SNAPSHOT` excludes the corresponding `x.2.0` release.
 
 Recompile the addon and update its Myotus dependency on both sides. Register the card once in
 common setup, after item registration. Use the same card in client setup; the context supplies
@@ -197,6 +207,8 @@ MyotusAPI.Client.registerTerminalModule(restockCard, ctx -> new RestockPanel(ctx
   until the card is bound or the client receives data. Do not add/remove slots at runtime.
 - Use `getOrCreateState(menu, card, State.class, State::new)` for one state per card per menu.
   A conflicting type fails before the second factory runs.
+- Use `getOrCreateContainer` for 1–256 persistent slots per card. Opening a smaller
+  view does not discard items stored beyond its last slot.
 - `terminalCards().installedCard(menu, card)` returns a snapshot. On the server, use
   `updateInstalledCard(menu, card, draft -> ...)` to edit data, not the stack type/count.
   Revalidate packet arguments and player permissions. A stale or disallowed edit returns false.
@@ -211,7 +223,7 @@ available. New card integrations should use `ITerminalCard` and `terminalCards()
 
 ## Compile against a local build
 
-The root modules configure `me.myogoo:myotus:<version>` and an `api` classifier. After [publishing a matching local build](openwiki/workflows.md#local-artifacts), a Forge 1.20.1 addon can use:
+The root modules configure `me.myogoo:myotus:<version>` and an `api` classifier. After running `publishToMavenLocal` for the matching module, a Forge 1.20.1 addon can use:
 
 ```gradle
 repositories {
@@ -220,12 +232,12 @@ repositories {
 }
 
 dependencies {
-    compileOnly "me.myogoo:myotus:15.1.2-SNAPSHOT:api"
-    runtimeOnly fg.deobf("me.myogoo:myotus:15.1.2-SNAPSHOT")
+    compileOnly "me.myogoo:myotus:15.2.0:api"
+    runtimeOnly fg.deobf("me.myogoo:myotus:15.2.0")
 }
 ```
 
-For this checkout's NeoForge 1.21.1 module APIs, use the locally published `19.2.1-SNAPSHOT` and plain `runtimeOnly` without `fg.deobf`. For NeoForge 26.1.2, use `26.0.2-SNAPSHOT` after publishing through the root proxy or the native 26.1.2 build; see the [26.1.2 setup](openwiki/quickstart.md#neoforge-2612). Declare Myotus in the addon's loader metadata as well as in Gradle.
+For NeoForge use `19.2.0` on 1.21.1 or `26.2.0` on 26.1.2 and plain `runtimeOnly` without `fg.deobf`. Declare Myotus in the addon's loader metadata as well as in Gradle.
 
 The API classifier includes `api/**` and supporting DTO/icon/button types exposed by those signatures. It omits runtime implementation and loader metadata. Prefer `me.myogoo.myotus.api.*`; an implementation class being `public` does not make it a cross-version compatibility promise.
 
@@ -243,7 +255,7 @@ To run a specific 26.1.2 forwarded task from the root:
 cmd.exe /c "gradlew.bat :neoforge-26-1-2:runGameTestServer --console=plain --no-configuration-cache"
 ```
 
-Compilation and tests do not establish in-game behavior or TPS/FPS. Use the matching [client/server/GameTest checks](openwiki/workflows.md) for the code being changed.
+Compilation and tests do not establish in-game behavior or TPS/FPS. Use the matching module's `runClient`, `runServer` and `runGameTestServer` tasks for the code being changed.
 
 GameTests run from the development-only `gameTest` source set and `myotus_gametest` mod. `runGameTestServer` loads them automatically; normal mod, API, and source JARs do not include their classes or test structures.
 
