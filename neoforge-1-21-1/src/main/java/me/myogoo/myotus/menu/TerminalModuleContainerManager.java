@@ -9,9 +9,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 
 import appeng.util.inv.AppEngInternalInventory;
+import me.myogoo.myotus.Myotus;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -36,7 +38,7 @@ public final class TerminalModuleContainerManager {
 
     public TerminalModuleContainer getOrCreate(Item card, int size) {
         Objects.requireNonNull(card, "moduleCard");
-        if (size <= 0) throw new IllegalArgumentException("Container size must be positive");
+        ModuleContainerSize.validate(size);
         LiveModuleContainer existing = containers.get(card);
         if (existing != null && existing.getContainerSize() != size)
             throw new IllegalArgumentException("Container size differs from existing container");
@@ -112,7 +114,15 @@ public final class TerminalModuleContainerManager {
         @Override public boolean isCardBound() { return !isClientSide.getAsBoolean() && boundSlot >= 0; }
         private void changed() {
             revision++;
-            for (Runnable listener : List.copyOf(listeners)) listener.run();
+            for (Runnable listener : List.copyOf(listeners)) {
+                try {
+                    listener.run();
+                } catch (RuntimeException e) {
+                    // A listener can run before AE2 persists the upgrade inventory.
+                    Myotus.LOGGER.error("Terminal module container listener failed for {}",
+                            BuiltInRegistries.ITEM.getKey(card), e);
+                }
+            }
         }
         @Override public void setChanged() {
             if (syncing) return;

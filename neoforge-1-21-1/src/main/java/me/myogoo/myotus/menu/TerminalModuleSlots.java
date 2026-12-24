@@ -102,7 +102,7 @@ public final class TerminalModuleSlots {
     public static TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
         Objects.requireNonNull(menu, "menu");
         Objects.requireNonNull(moduleCard, "moduleCard");
-        if (size <= 0) throw new IllegalArgumentException("Container size must be positive");
+        ModuleContainerSize.validate(size);
         if (state(menu).closed) throw new IllegalStateException("Menu is closed");
         return ((TerminalModuleMenu) menu).myotus$getModuleContainerManager().getOrCreate(moduleCard, size);
     }

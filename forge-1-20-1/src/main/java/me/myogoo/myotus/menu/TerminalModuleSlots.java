@@ -59,7 +59,7 @@ public final class TerminalModuleSlots {
     public static TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
         Objects.requireNonNull(menu, "menu");
         Objects.requireNonNull(moduleCard, "moduleCard");
-        if (size <= 0) throw new IllegalArgumentException("size must be positive");
+        ModuleContainerSize.validate(size);
         State state = state(menu);
         if (state.closed) throw new IllegalStateException("Menu is closed");
         return Objects.requireNonNull(state.containers, "container manager").getOrCreate(moduleCard, size);

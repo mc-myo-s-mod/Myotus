@@ -21,6 +21,14 @@ final class TerminalModuleContainerCodec {
 
     static void write(ItemStack card, NonNullList<ItemStack> items) {
         if (card.isEmpty()) return;
+        // A different addon version may expose fewer slots. Keep the original slot indices.
+        var previous = card.get(DataComponents.CONTAINER);
+        if (previous != null && previous.getSlots() > items.size()) {
+            var merged = new java.util.ArrayList<>(items);
+            for (int i = items.size(); i < previous.getSlots(); i++) merged.add(previous.getStackInSlot(i));
+            card.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(merged));
+            return;
+        }
         if (items.stream().allMatch(ItemStack::isEmpty)) card.remove(DataComponents.CONTAINER);
         else card.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(items));
     }

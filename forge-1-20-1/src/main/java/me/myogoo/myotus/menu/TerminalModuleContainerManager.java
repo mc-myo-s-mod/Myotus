@@ -3,9 +3,11 @@ package me.myogoo.myotus.menu;
 import appeng.util.inv.AppEngInternalInventory;
 import appeng.util.inv.InternalInventoryHost;
 import appeng.api.inventories.InternalInventory;
+import me.myogoo.myotus.Myotus;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import me.myogoo.myotus.config.MyotusServerConfig;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.ContainerHelper;
@@ -45,7 +47,7 @@ public final class TerminalModuleContainerManager {
 
     TerminalModuleContainer getOrCreate(Item card, int size) {
         Objects.requireNonNull(card, "moduleCard");
-        if (size <= 0) throw new IllegalArgumentException("size must be positive");
+        ModuleContainerSize.validate(size);
         LiveModuleContainer existing = containers.get(card);
         if (existing != null && existing.getContainerSize() != size) {
             throw new IllegalArgumentException("Container size does not match existing container");
@@ -113,7 +115,15 @@ public final class TerminalModuleContainerManager {
 
         private void changed() {
             revision++;
-            for (Runnable listener : List.copyOf(listeners)) listener.run();
+            for (Runnable listener : List.copyOf(listeners)) {
+                try {
+                    listener.run();
+                } catch (RuntimeException e) {
+                    // A listener can run before AE2 persists the upgrade inventory.
+                    Myotus.LOGGER.error("Terminal module container listener failed for {}",
+                            BuiltInRegistries.ITEM.getKey(card), e);
+                }
+            }
         }
 
         private CompoundTag storedData(ItemStack stack) {

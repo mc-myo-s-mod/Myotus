@@ -19,15 +19,24 @@ final class TerminalModuleContainerCodec {
 
     static void write(ItemStack card, NonNullList<ItemStack> items) {
         if (card.isEmpty()) return;
-        if (items.stream().allMatch(ItemStack::isEmpty)) {
-            CompoundTag tag = card.getTag();
+        CompoundTag inv = new CompoundTag();
+        ContainerHelper.saveAllItems(inv, items, true);
+        var saved = inv.getList("Items", Tag.TAG_COMPOUND);
+        CompoundTag tag = card.getTag();
+        // A newer (or older) addon can expose fewer slots. It only owns the visible prefix.
+        if (tag != null && tag.contains(KEY, Tag.TAG_COMPOUND)) {
+            var previous = tag.getCompound(KEY).getList("Items", Tag.TAG_COMPOUND);
+            for (int i = 0; i < previous.size(); i++) {
+                var entry = previous.getCompound(i);
+                if (Byte.toUnsignedInt(entry.getByte("Slot")) >= items.size()) saved.add(entry.copy());
+            }
+        }
+        if (saved.isEmpty()) {
             if (tag != null) {
                 tag.remove(KEY);
                 if (tag.isEmpty()) card.setTag(null);
             }
         } else {
-            CompoundTag inv = new CompoundTag();
-            ContainerHelper.saveAllItems(inv, items, true);
             card.getOrCreateTag().put(KEY, inv);
         }
     }

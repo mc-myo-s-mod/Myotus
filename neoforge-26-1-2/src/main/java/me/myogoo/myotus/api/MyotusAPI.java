@@ -335,7 +335,11 @@ public final class MyotusAPI {
             TerminalModuleSlots.register(moduleCard);
         }
 
-        /** Returns the persistent container for this module card on the terminal host. */
+        /**
+         * Returns the persistent card container shared by viewers of the same host.
+         * @param size stable logical capacity (1–256), independent of the number of visible rows
+         * @throws IllegalArgumentException if the capacity is out of range or differs for the same live card
+         */
         public TerminalModuleContainer getOrCreateContainer(MEStorageMenu menu, Item moduleCard, int size) {
             return TerminalModuleSlots.getOrCreateContainer(menu, moduleCard, size);
         }

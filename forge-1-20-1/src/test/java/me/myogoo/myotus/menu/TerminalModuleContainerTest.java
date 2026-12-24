@@ -1,6 +1,7 @@
 package me.myogoo.myotus.menu;
 
 import appeng.util.inv.AppEngInternalInventory;
+import appeng.util.inv.InternalInventoryHost;
 import me.myogoo.myotus.api.terminal.TerminalModuleContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -14,7 +15,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 class TerminalModuleContainerTest {
     private MockedStatic<TerminalUpgradeHelper> upgradeHelper;
@@ -91,6 +96,76 @@ class TerminalModuleContainerTest {
         handle.close();
         a.clearContent();
         assertEquals(1, calls.get());
+    }
+
+    @Test
+    void validatesCapacityBeforeBindingAndPreservesTheLastEncodableSlot() {
+        var manager = manager(new AppEngInternalInventory(null, 1), false);
+        assertThrows(IllegalArgumentException.class, () -> manager.getOrCreate(Items.APPLE, 257));
+        assertEquals(256, manager.getOrCreate(Items.APPLE, 256).getContainerSize());
+
+        var card = new ItemStack(Items.APPLE);
+        var slots = net.minecraft.core.NonNullList.withSize(256, ItemStack.EMPTY);
+        slots.set(255, new ItemStack(Items.DIAMOND));
+        TerminalModuleContainerCodec.write(card, slots);
+        TerminalModuleContainerCodec.write(card, net.minecraft.core.NonNullList.withSize(1, ItemStack.EMPTY));
+        TerminalModuleContainerCodec.read(card, slots);
+        assertTrue(slots.get(255).is(Items.DIAMOND));
+        assertTrue(slots.get(0).isEmpty());
+    }
+
+    @Test
+    void smallerPanelEditsPreserveHiddenSlotsUntilTheLargerLayoutReturns() {
+        var card = new ItemStack(Items.APPLE);
+        var original = net.minecraft.core.NonNullList.withSize(4, ItemStack.EMPTY);
+        original.set(0, new ItemStack(Items.STICK));
+        original.set(3, new ItemStack(Items.DIAMOND, 7));
+        TerminalModuleContainerCodec.write(card, original);
+
+        var smaller = net.minecraft.core.NonNullList.withSize(2, ItemStack.EMPTY);
+        TerminalModuleContainerCodec.read(card, smaller);
+        assertTrue(smaller.get(0).is(Items.STICK));
+        smaller.set(1, new ItemStack(Items.APPLE, 2));
+        TerminalModuleContainerCodec.write(card, smaller);
+        TerminalModuleContainerCodec.read(card, original);
+        assertEquals(2, original.get(1).getCount());
+        assertTrue(original.get(2).isEmpty());
+        assertTrue(original.get(3).is(Items.DIAMOND));
+        assertEquals(7, original.get(3).getCount());
+
+        smaller.clear();
+        TerminalModuleContainerCodec.write(card, smaller);
+        assertTrue(TerminalModuleContainerCodec.hasStoredItems(card));
+        TerminalModuleContainerCodec.read(card, original);
+        assertTrue(original.get(0).isEmpty());
+        assertTrue(original.get(1).isEmpty());
+        assertEquals(7, original.get(3).getCount());
+        original.clear();
+        TerminalModuleContainerCodec.write(card, original);
+        assertFalse(TerminalModuleContainerCodec.hasStoredItems(card));
+    }
+
+    @Test
+    void listenerFailureDoesNotPreventSavingUpgradeBindings() {
+        var host = mock(InternalInventoryHost.class);
+        var upgrades = new AppEngInternalInventory(host, 1);
+        var manager = manager(upgrades, false);
+        doAnswer(invocation -> {
+            manager.syncWithInventory();
+            return null;
+        }).when(host).onChangeInventory(upgrades, 0);
+
+        var container = manager.getOrCreate(Items.APPLE, 1);
+        AtomicInteger changes = new AtomicInteger();
+        container.addChangeListener(() -> { throw new IllegalStateException("Faulty addon listener"); });
+        container.addChangeListener(changes::incrementAndGet);
+
+        upgrades.setItemDirect(0, new ItemStack(Items.APPLE));
+        assertTrue(container.isCardBound());
+        upgrades.setItemDirect(0, ItemStack.EMPTY);
+        assertFalse(container.isCardBound());
+        assertEquals(2, changes.get());
+        verify(host, times(2)).saveChanges();
     }
 
     @Test
