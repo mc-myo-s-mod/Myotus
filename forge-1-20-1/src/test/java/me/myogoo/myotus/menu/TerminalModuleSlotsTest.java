@@ -112,6 +112,25 @@ class TerminalModuleSlotsTest {
     }
 
     @Test
+    void clientCloseClearsOnlyTheClosedMenusState() throws Exception {
+        var closed = fixture().menu();
+        var next = fixture().menu();
+        Object firstState = new Object();
+        Object nextState = new Object();
+        TerminalModuleSlots.getOrCreateState(closed, card, Object.class, menu -> firstState);
+        TerminalModuleSlots.getOrCreateState(next, card, Object.class, menu -> nextState);
+
+        TerminalModuleSlots.onClientMenuClose(closed);
+
+        assertTrue(TerminalModuleSlots.isClosed(closed));
+        assertTrue(TerminalModuleSlots.getState(closed, card, Object.class).isEmpty());
+        assertThrows(IllegalStateException.class,
+                () -> TerminalModuleSlots.getOrCreateState(closed, card, Object.class, menu -> fail()));
+        assertFalse(TerminalModuleSlots.isClosed(next));
+        assertSame(nextState, TerminalModuleSlots.getState(next, card, Object.class).orElseThrow());
+    }
+
+    @Test
     void failedProviderDoesNotPreventOtherProvidersFromClosingExactlyOnceWithState() throws Exception {
         Fixture fixture = fixture();
         Object value = new Object();

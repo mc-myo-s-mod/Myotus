@@ -12,7 +12,6 @@ import me.myogoo.myotus.impl.ConfigManager;
 import me.myogoo.myotus.client.TranslateKey;
 import me.myogoo.myotus.client.gui.widgets.button.CustomTabButton;
 import me.myogoo.myotus.client.gui.widgets.button.MyoReportButton;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
 
 import java.util.ArrayList;
@@ -79,7 +78,8 @@ public class TabbedTerminalSettingsScreen<C extends MEStorageMenu> extends Termi
     }
 
     private void selectTab(MyoConfigTab tab) {
-        Minecraft.getInstance().setScreen(new CustomConfigTabScreen<>(this.parentScreen, tab));
+        // This is another view of the same menu. AE2 preserves its slots and skips menu removal.
+        switchToScreen(new CustomConfigTabScreen<>(this.parentScreen, tab));
     }
 
 }

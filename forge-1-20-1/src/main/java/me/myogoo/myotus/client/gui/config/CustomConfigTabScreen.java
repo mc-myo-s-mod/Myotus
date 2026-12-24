@@ -16,7 +16,6 @@ import me.myogoo.myotus.client.TranslateKey;
 import me.myogoo.myotus.client.gui.widgets.KeyBindingButton;
 import me.myogoo.myotus.client.gui.widgets.button.CustomTabButton;
 import me.myogoo.myotus.client.gui.widgets.button.MyoReportButton;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.renderer.Rect2i;
 
@@ -74,7 +73,7 @@ public class CustomConfigTabScreen<C extends MEStorageMenu>
 
     private void buildTabBar() {
         TabButton ae2Tab = new TabButton(Icon.WRENCH, Component.translatable(TranslateKey.GUI.TITLE_AE2_TERMINAL_SETTING.key()),
-                btn -> selectTab(0));
+                btn -> switchToScreen(new TabbedTerminalSettingsScreen<>(this.parentScreen)));
         ae2Tab.setStyle(TabButton.Style.HORIZONTAL);
         ae2Tab.setSelected(false);
         this.addRenderableWidget(ae2Tab);
@@ -124,15 +123,9 @@ public class CustomConfigTabScreen<C extends MEStorageMenu>
         return list;
     }
 
-    private void selectTab(int index) {
-        if (index == 0) {
-            Minecraft.getInstance().setScreen(new TabbedTerminalSettingsScreen<>(this.parentScreen));
-        }
-    }
-
     private void selectTab(MyoConfigTab tab) {
         if (!this.selectedTab.equals(tab)) {
-            Minecraft.getInstance().setScreen(new CustomConfigTabScreen<>(this.parentScreen, tab));
+            switchToScreen(new CustomConfigTabScreen<>(this.parentScreen, tab));
         }
     }
 
