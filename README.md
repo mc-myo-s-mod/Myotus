@@ -12,7 +12,7 @@ These are build inputs from the linked `gradle.properties` files, not a claim th
 | --- | --- | --- | --- | --- | --- |
 | [forge-1-20-1](forge-1-20-1/gradle.properties) | 1.20.1 | Forge 47.4.17 | 17 | 15.4.10 | [15.2.0](docs/releases/1.20.1-15.2.0.md) |
 | [neoforge-1-21-1](neoforge-1-21-1/gradle.properties) | 1.21.1 | NeoForge 21.1.219 | 21 | 19.2.17 | [19.2.0](docs/releases/1.21.1-19.2.0.md) |
-| [neoforge-26-1-2](neoforge-26-1-2/gradle.properties) | 26.1.2 | NeoForge 26.1.2.97 | 25 | 26.1.10-beta | [26.2.0](docs/releases/26.1.2-26.2.0.md) |
+| [neoforge-26-1-2](neoforge-26-1-2/gradle.properties) | 26.1.2 | NeoForge 26.1.2.97 | 25 | 26.1.10-beta | [26.1.0](docs/releases/26.1.2-26.1.0.md) |
 
 The root Gradle 8.14 build includes `common`, Forge 1.20.1, NeoForge 1.21.1, and a NeoForge 26.1.2 proxy project. Root `build` builds all three mod versions; 26.1.2 tasks are forwarded to the module's Gradle 9.2.1 wrapper, which selects Java 25. Run the root build itself on Java 17 or 21, not Java 25.
 
@@ -183,9 +183,9 @@ The embedded dependency still accepts `1.0.0` so older mods bundling the same co
 
 ### Terminal module addons
 
-The module API first ships in 15.2.0 / 19.2.0 / 26.2.0. If you used a development
+The module API first ships in 15.2.0 / 19.2.0 / 26.1.0. If you used a development
 build, check both your Gradle dependency and your loader's version range. A minimum
-of `x.3.x-SNAPSHOT` excludes the corresponding `x.2.0` release.
+of `x.3.x-SNAPSHOT` excludes the corresponding release.
 
 Recompile the addon and update its Myotus dependency on both sides. Register the card once in
 common setup, after item registration. Use the same card in client setup; the context supplies
@@ -237,7 +237,7 @@ dependencies {
 }
 ```
 
-For NeoForge use `19.2.0` on 1.21.1 or `26.2.0` on 26.1.2 and plain `runtimeOnly` without `fg.deobf`. Declare Myotus in the addon's loader metadata as well as in Gradle.
+For NeoForge use `19.2.0` on 1.21.1 or `26.1.0` on 26.1.2 and plain `runtimeOnly` without `fg.deobf`. Declare Myotus in the addon's loader metadata as well as in Gradle.
 
 The API classifier includes `api/**` and supporting DTO/icon/button types exposed by those signatures. It omits runtime implementation and loader metadata. Prefer `me.myogoo.myotus.api.*`; an implementation class being `public` does not make it a cross-version compatibility promise.
 
