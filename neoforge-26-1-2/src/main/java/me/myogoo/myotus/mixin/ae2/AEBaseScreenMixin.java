@@ -7,6 +7,7 @@ import appeng.client.gui.Tooltip;
 import appeng.client.gui.WidgetContainer;
 import appeng.client.gui.style.ScreenStyle;
 import appeng.client.gui.style.WidgetStyle;
+import appeng.core.AppEng;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
@@ -32,6 +33,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -69,6 +71,8 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
     @Unique
     private boolean myotus$ae2WtlibScreen;
     @Unique
+    private boolean myotus$nativeViewCells;
+    @Unique
     private boolean myotus$renderingModuleSlots;
 
     protected AEBaseScreenMixin(AEBaseMenu menu, Inventory inventory, Component title) {
@@ -90,7 +94,11 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
                 .put(TerminalUpgradePanel.WIDGET_ID, panelStyle);
         myotus$ae2WtlibScreen = ModIntegrationManager.isLoaded(AE2WTLib.class)
                 && AE2WTLibClientCompat.isMenuHost(storageMenu.getHost());
-        myotus$floatingSubScreen = new TerminalUpgradePanel(storageMenu, imageWidth, myotus$ae2WtlibScreen);
+        // WCWT registers its main menu through AE2's MenuTypeBuilder as ae2:wcwt.
+        myotus$nativeViewCells = myotus$ae2WtlibScreen
+                && AppEng.makeId("wcwt").equals(BuiltInRegistries.MENU.getKey(storageMenu.getType()));
+        myotus$floatingSubScreen = new TerminalUpgradePanel(storageMenu, imageWidth, myotus$ae2WtlibScreen,
+                myotus$nativeViewCells);
         myotus$floatingSubScreen.setVisible(MyotusConfig.CLIENT.openSidePanel.get());
     }
 
@@ -262,6 +270,12 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
             var bounds = scrollingUpgrades.getBounds();
             panelX = bounds.getX() + bounds.getWidth();
         }
+        var viewCells = myotus$nativeViewCells ? composites.get("viewCells") : null;
+        if (viewCells != null && viewCells.isVisible()) {
+            // Like WTLib's upgrades, the native bounds already include the gap after the frame.
+            var bounds = viewCells.getBounds();
+            panelX = Math.max(panelX, bounds.getX() + bounds.getWidth());
+        }
         myotus$floatingSubScreen.setPosition(new Point(panelX, 0));
         var panels = composites.values().stream().filter(AbstractTerminalModuleWidget.class::isInstance)
                 .map(AbstractTerminalModuleWidget.class::cast).toList();
@@ -271,7 +285,8 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         var inventorySlots = menu.getSlots(SlotSemantics.PLAYER_INVENTORY);
         int inventoryY = inventorySlots.isEmpty() ? imageHeight - 84 : inventorySlots.getFirst().y;
         var obstacles = List.of("verticalToolbar", "upgrades", "scrollingUpgrades", "upgradeScrollbar", "toolbox",
-                        TerminalUpgradePanel.WIDGET_ID).stream()
+                        "viewCells", TerminalUpgradePanel.WIDGET_ID).stream()
+                .filter(id -> myotus$nativeViewCells || !id.equals("viewCells"))
                 .map(composites::get).filter(widget -> widget != null && widget.isVisible())
                 .map(widget -> widget.getBounds()).toList();
         TerminalModuleLayout.layout(panels, new Rect2i(-leftPos, -topPos, width, height),

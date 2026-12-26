@@ -20,9 +20,34 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TerminalUpgradePanelTest {
+    @Test
+    void nativeViewCellsStayUnderWcwtControlEvenWhenTheUpgradePanelMovesOrCloses() {
+        var menu = mock(MEStorageMenu.class);
+        var upgrades = IntStream.range(0, 6).mapToObj(i -> mock(Slot.class)).toList();
+        when(menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT)).thenReturn(upgrades);
+
+        var panel = new TerminalUpgradePanel(menu, 355, true, true);
+        panel.setTerminalRows(2);
+        panel.setVisible(true);
+        panel.setPosition(new Point(408, 0));
+        panel.updateBeforeRender();
+        assertEquals(33, panel.getPanelWidth()); // one detached column plus the scrollbar
+        assertSlotWindow(upgrades, 413, 0, 2);
+        assertTrue(panel.onMouseWheel(new Point(418, 12), -1));
+        panel.updateBeforeRender();
+        panel.setPosition(new Point(386, 0));
+        assertSlotWindow(upgrades, 391, 1, 2);
+
+        panel.setVisible(false);
+        assertSlotWindow(upgrades, 391, 0, 0);
+        verify(menu, never()).getSlots(SlotSemantics.VIEW_CELL);
+    }
+
     @Test
     void scrollbarAppearsOnlyWhenUpgradeSlotsExceedFive() {
         var spec = MyotusConfig.CLIENT.get();

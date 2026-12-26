@@ -53,8 +53,14 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     private final boolean isAe2WtlibScreen;
 
     public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth, boolean isAe2WtlibScreen) {
+        this(menu, terminalScreenWidth, isAe2WtlibScreen, false);
+    }
+
+    public TerminalUpgradePanel(MEStorageMenu menu, int terminalScreenWidth, boolean isAe2WtlibScreen,
+            boolean nativeViewCells) {
         this.isAe2WtlibScreen = isAe2WtlibScreen;
-        this.viewCellSlots = menu.getSlots(SlotSemantics.VIEW_CELL);
+        // Native slots must never be moved, including when our panel closes or scrolls.
+        this.viewCellSlots = nativeViewCells ? List.of() : menu.getSlots(SlotSemantics.VIEW_CELL);
         this.upgradeSlots = menu.getSlots(MyoSlotSemantics.MYO_UPGRADE_SLOT);
         updateScrollRange();
         setPosition(new Point(terminalScreenWidth, 0));
@@ -358,7 +364,7 @@ public class TerminalUpgradePanel implements ICompositeWidget {
     }
 
     private boolean showViewCellSlots() {
-        return MyotusConfig.CLIENT.showViewCellSlots.get() && !viewCellSlots.isEmpty();
+        return !viewCellSlots.isEmpty() && MyotusConfig.CLIENT.showViewCellSlots.get();
     }
 
     static class MyoSlotBlitter {
