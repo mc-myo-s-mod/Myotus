@@ -75,7 +75,7 @@ abstract class PanelState {
     }
 
     /**
-     * Allow the standard hover and drag highlight for this panel (default true).
+     * Allow the handle highlight, drop preview and blocked outline for this panel (default true).
      * False suppresses it even when enabled globally. Dragging and snap guides are unaffected.
      */
     public final void setHandleHighlightEnabled(boolean enabled) {

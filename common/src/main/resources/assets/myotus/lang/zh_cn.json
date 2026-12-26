@@ -33,7 +33,7 @@
   "gui.myotus.terminal_module.reset_positions": "重置位置",
   "gui.myotus.terminal_module.animate_movement": "启用面板移动动画",
   "gui.myotus.terminal_module.snap_movement": "吸附面板边缘",
-  "gui.myotus.terminal_module.highlight_handle": "高亮显示面板拖动手柄",
+  "gui.myotus.terminal_module.highlight_handle": "面板拖动高亮",
   "key.categories.myotus": "Myotus",
   "key.category.myotus.myotus": "Myotus",
   "gui.myotus.config.upgrade_terminal_panel.show": "显示终端升级面板",

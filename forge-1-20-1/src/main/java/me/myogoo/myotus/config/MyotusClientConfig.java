@@ -44,7 +44,7 @@ public class MyotusClientConfig {
                     .comment("Snap dragged module panels to nearby terminal and module edges.")
                     .define("snapPanelMovement", true);
             highlightPanelHandle = builder
-                    .comment("Highlight the top handle in blue when hovering or dragging a floating panel.")
+                    .comment("Highlight the drag handle and show the drop preview and blocked-position outline.")
                     .define("highlightPanelHandle", true);
             builder.pop();
 

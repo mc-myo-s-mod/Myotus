@@ -55,11 +55,12 @@ final class PanelDrawing {
 
     static void draw(GuiGraphics graphics, PanelMovement state, boolean hoverHandle, Runnable contents) {
         boolean dragging = graphics != null && state.isDragging();
+        boolean showHighlights = graphics != null && state.shouldHighlightHandle(hoverHandle) && highlightsEnabled();
         boolean animate = graphics != null && (dragging || state.isMoving()) && state.animateMovement.getAsBoolean();
         long now = animate ? state.nanoTime.getAsLong() : 0;
         var motion = state.motion;
         var bounds = state.bounds();
-        if (dragging && state.dropPreviewPosition != null) {
+        if (showHighlights && dragging && state.dropPreviewPosition != null) {
             var target = state.dropPreviewPosition;
             float weight = animate ? motion.preview(target.x(), target.y(), now) : 1;
             if (weight < 1) preview(graphics, bounds, motion.previousX(), motion.previousY(), 1 - weight);
@@ -80,7 +81,7 @@ final class PanelDrawing {
                 graphics.pose().translate(0, -1, 0);
             }
             contents.run();
-            if (graphics != null) highlight(graphics, state, hoverHandle);
+            if (graphics != null) highlight(graphics, state, showHighlights);
         } finally {
             if (translated) graphics.pose().popPose();
         }
@@ -92,20 +93,21 @@ final class PanelDrawing {
         drawOutline(graphics, px, py, width, height, TerminalPanelMotion.previewColor(0xaa, opacity));
     }
 
-    private static boolean highlightHandle() {
+    private static boolean highlightsEnabled() {
         var config = MyotusClientConfig.CLIENT;
         return config.get().isLoaded() ? config.highlightPanelHandle.get() : config.highlightPanelHandle.getDefault();
     }
 
-    private static void highlight(GuiGraphics graphics, PanelMovement state, boolean hoverHandle) {
+    private static void highlight(GuiGraphics graphics, PanelMovement state, boolean showHighlights) {
         var bounds = state.bounds();
         int bx = bounds.x(), by = bounds.y(), bw = bounds.width(), bh = bounds.height();
-        if (bw > 18 && state.shouldHighlightHandle(hoverHandle) && highlightHandle()) {
+        if (bw > 18 && showHighlights) {
             graphics.fill(bx + 9, by + 2, bx + bw - 9, by + 3, 0xff55b6e8);
             graphics.fill(bx + 9, by + 3, bx + bw - 9, by + 4, 0xffd2f2ff);
         }
-        if (state.isDragging() && state.dropPreviewPosition != null) drawOutline(graphics, bx, by, bw, bh, 0xccff5555);
-        else if (state.isDragging()) {
+        if (state.isDragging() && state.dropPreviewPosition != null) {
+            if (showHighlights) drawOutline(graphics, bx, by, bw, bh, 0xccff5555);
+        } else if (state.isDragging()) {
             if (state.snappedEdgeX != 0) {
                 int edge = state.snappedEdgeX < 0 ? bx : bx + bw - 1;
                 graphics.fill(edge, by, edge + 1, by + bh, 0xaa63c5ff);

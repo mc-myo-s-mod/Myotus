@@ -24,10 +24,35 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AbstractTerminalModuleWidgetTest {
+    @Test
+    void blockedDragHighlightsToggleTogetherWithoutChangingTheLanding() {
+        var widget = new Probe(40, 30, null, false, new AtomicLong());
+        widget.layout(new Point(0, 20), new Rect2i(0, 0, 300, 150), bounds ->
+                bounds.getX() + bounds.getWidth() <= 100 || bounds.getX() >= 150);
+        widget.setSnapTargets(List.of(new Rect2i(100, 0, 50, 150)));
+        assertTrue(widget.onMouseDown(new Point(2, 22), 0));
+        assertTrue(widget.onMouseDrag(new Point(112, 22), 0));
+
+        for (boolean enabled : new boolean[]{true, false}) {
+            widget.setHandleHighlightEnabled(enabled);
+            var graphics = mock(GuiGraphics.class);
+            when(graphics.pose()).thenReturn(new PoseStack());
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            var count = enabled ? times(1) : never();
+            verify(graphics, count).fill(119, 22, 141, 23, 0xff55b6e8);
+            verify(graphics, count).fill(110, 20, 150, 21, 0xccff5555);
+            verify(graphics, count).fill(150, 20, 190, 50, 0x2663c5ff);
+            verify(graphics, count).fill(150, 20, 190, 21, 0xaa63c5ff);
+        }
+        assertTrue(widget.onMouseUp(Point.ZERO, 0));
+        assertEquals(150, widget.getBounds().getX());
+    }
+
     @Test
     void dragOnlyOffsetsRenderingAndRestoresThePose() {
         var clock = new AtomicLong();
