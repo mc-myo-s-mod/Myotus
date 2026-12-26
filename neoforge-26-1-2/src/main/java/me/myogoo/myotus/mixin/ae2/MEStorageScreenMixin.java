@@ -17,7 +17,6 @@ import net.minecraft.world.entity.player.Inventory;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
 
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -38,14 +37,6 @@ public class MEStorageScreenMixin extends AEBaseScreen<AEBaseMenu> {
         } else {
             original.call(instance, screen);
         }
-    }
-
-    @WrapOperation(method = "onReturnFromSubScreen", constant = @Constant(classValue = TerminalSettingsScreen.class), remap = false)
-    private boolean myotus$extendInstanceCheck(Object obj, Operation<Boolean> original) {
-        if (obj instanceof TabbedTerminalSettingsScreen) {
-            return true;
-        }
-        return original.call(obj);
     }
 
     @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyEvent;)Z", at = @At(value = "HEAD"), cancellable = true)

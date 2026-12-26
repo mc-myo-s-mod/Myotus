@@ -52,9 +52,6 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
     @Final
     protected WidgetContainer widgets;
     @Shadow
-    @Final
-    protected ScreenStyle style;
-    @Shadow
     protected abstract <B extends Button> B addToLeftToolbar(B button);
     @Shadow
     public abstract void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY);
@@ -287,9 +284,10 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
             return false;
         }
         ((TerminalModuleWidgets.ContainerAccess) widgets).myotus$setModuleWidgets(myotus$terminalModules);
-        return myotus$terminalModules.update((AEBaseScreen<?>) (Object) this,
+        var screen = (AEBaseScreen<?>) (Object) this;
+        return myotus$terminalModules.update(screen,
                 TerminalUpgradeHelper.getInstalledUpgrades(storageMenu),
                 ((WidgetContainerAccessor) widgets).myotus$getCompositeWidgets(),
-                ((ScreenStyleAccessor) (Object) style).myotus$getWidgets());
+                ((ScreenStyleAccessor) (Object) screen.getStyle()).myotus$getWidgets());
     }
 }
