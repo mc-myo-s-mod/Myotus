@@ -7,7 +7,10 @@ import appeng.client.gui.AESubScreen;
 import appeng.menu.me.common.MEStorageMenu;
 import mezz.jei.api.gui.IRecipeLayoutDrawable;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
+import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
+import mezz.jei.api.runtime.IRecipesGui;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.item.Item;
@@ -19,6 +22,46 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class JeiTerminalModuleTransfersTest {
+    @Test
+    void reservesTheButtonOnlyForModuleOnlyRecipesInTheActiveRecipeGui() {
+        var client = mock(Minecraft.class);
+        var menu = mock(MEStorageMenu.class);
+        var terminal = mock(AEBaseScreen.class, withSettings().extraInterfaces(TerminalModuleScreen.class));
+        doReturn(menu).when(terminal).getMenu();
+        var layout = mock(IRecipeLayoutDrawable.class);
+        var recipe = mock(Recipe.class);
+        var category = mock(IRecipeCategory.class);
+        when(layout.getRecipe()).thenReturn(recipe);
+        when(layout.getRecipeCategory()).thenReturn(category);
+        var recipes = mock(Screen.class, withSettings().extraInterfaces(IRecipesGui.class));
+        try (var minecraft = mockStatic(Minecraft.class);
+                var key = mockStatic(TerminalModuleTransferKey.class);
+                var router = mockStatic(TerminalModuleRecipeTransfers.class)) {
+            minecraft.when(Minecraft::getInstance).thenReturn(client);
+            JeiTerminalModuleTransfers.setNativeHandlerLookup((m, c) -> false);
+            client.screen = recipes;
+            assertNull(JeiTerminalModuleTransfers.moduleHint(terminal, layout), "no compatible card");
+            router.when(() -> TerminalModuleRecipeTransfers.hasTarget(terminal, recipe)).thenReturn(true);
+            router.clearInvocations();
+            var hint = JeiTerminalModuleTransfers.moduleHint(terminal, layout);
+            assertNotNull(hint);
+            assertEquals(IRecipeTransferError.Type.USER_FACING, hint.getType());
+            router.verify(() -> TerminalModuleRecipeTransfers.hasTarget(terminal, recipe));
+            router.verifyNoMoreInteractions();
+            key.verifyNoInteractions();
+
+            client.screen = terminal;
+            assertNull(JeiTerminalModuleTransfers.moduleHint(terminal, layout), "bookmark preview");
+            client.screen = recipes;
+            JeiTerminalModuleTransfers.setNativeHandlerLookup(null);
+            assertNull(JeiTerminalModuleTransfers.moduleHint(terminal, layout), "JEI runtime unloaded");
+            JeiTerminalModuleTransfers.setNativeHandlerLookup((m, c) -> m == menu && c == category);
+            assertNull(JeiTerminalModuleTransfers.moduleHint(terminal, layout), "native handler wins");
+        } finally {
+            JeiTerminalModuleTransfers.setNativeHandlerLookup(null);
+        }
+    }
+
     @Test
     void ordinaryTransfersWrongMenusAndSubscreensKeepJeiInControl() {
         var menu = mock(MEStorageMenu.class);

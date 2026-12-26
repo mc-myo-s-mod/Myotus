@@ -35,6 +35,9 @@ public abstract class RecipeTransferServiceMixin {
         var terminal = TerminalModuleRecipeTransfers.getTargetScreen(screen);
         if (terminal != null) {
             cir.setReturnValue(JeiTerminalModuleTransfers.transfer(terminal, layout, false, false));
+        } else {
+            var hint = JeiTerminalModuleTransfers.moduleHint(screen, layout);
+            if (hint != null) cir.setReturnValue(Optional.of(hint));
         }
     }
 }

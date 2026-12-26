@@ -36,6 +36,7 @@
     "jei.RecipeTransferServiceMixin",
     "jei.RecipeTransferUtilMixin",
     "jei.RecipesGuiMixin",
+    "emi.RecipeDisplayMixin",
     "emi.RecipeFillButtonWidgetMixin",
     "guideme.GuideMeAddonMixin"
   ],

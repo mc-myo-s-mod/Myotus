@@ -35,6 +35,7 @@
   "myotus.recipe_transfer.no_target": "已安装的模块均不支持此配方",
   "myotus.recipe_transfer.select_module": "请先点击终端中的目标模块",
   "myotus.recipe_transfer.target": "转移至%s",
+  "myotus.recipe_transfer.hold_for_module": "按住%s并点击以转移至终端模块",
   "gui.myotus.terminal_module.reset_positions": "重置位置",
   "gui.myotus.terminal_module.animate_movement": "启用面板移动动画",
   "gui.myotus.terminal_module.snap_movement": "吸附面板边缘",

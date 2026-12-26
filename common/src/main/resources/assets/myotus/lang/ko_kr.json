@@ -29,6 +29,7 @@
   "myotus.recipe_transfer.no_target": "이 레시피를 지원하는 설치된 모듈이 없습니다",
   "myotus.recipe_transfer.select_module": "먼저 터미널에서 대상 모듈을 클릭하세요",
   "myotus.recipe_transfer.target": "%s(으)로 전송",
+  "myotus.recipe_transfer.hold_for_module": "%s 키를 누른 채 클릭하여 터미널 모듈로 전송",
   "gui.myotus.terminal_module.reset_positions": "위치 초기화",
   "gui.myotus.terminal_module.animate_movement": "패널 이동 애니메이션",
   "gui.myotus.terminal_module.snap_movement": "패널 스냅 정렬",

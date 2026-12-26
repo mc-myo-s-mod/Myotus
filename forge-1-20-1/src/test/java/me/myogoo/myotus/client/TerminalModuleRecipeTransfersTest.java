@@ -3,6 +3,7 @@ package me.myogoo.myotus.client;
 import appeng.client.Point;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.ICompositeWidget;
+import appeng.client.gui.me.common.TerminalSettingsScreen;
 import appeng.client.gui.style.WidgetStyle;
 import appeng.menu.me.common.MEStorageMenu;
 import me.myogoo.myotus.api.ITerminalModuleCard;
@@ -62,6 +63,46 @@ class TerminalModuleRecipeTransfersTest {
     }
 
     @Test
+    void buttonDiscoveryNeedsAnInstalledTargetButNotAKeyOrIngredients() {
+        var fixture = new Fixture();
+        var card = card();
+        var target = fixture.target(card);
+        var missing = Component.literal("Missing ingredients");
+        when(target.getError(fixture.menu, fixture.recipe)).thenReturn(missing);
+        try (var helper = mockStatic(TerminalUpgradeHelper.class);
+                var key = mockStatic(TerminalModuleTransferKey.class)) {
+            helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of(card));
+            assertTrue(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
+            key.verifyNoInteractions();
+            verify(target, never()).getError(any(), any());
+            assertNull(TerminalModuleRecipeTransfers.getTargetScreen(fixture.screen));
+            key.when(TerminalModuleTransferKey::isDown).thenReturn(true);
+            assertSame(fixture.screen, TerminalModuleRecipeTransfers.getTargetScreen(fixture.screen));
+            assertSame(missing, fixture.route(false).error());
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, null));
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(null, fixture.recipe));
+            helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of());
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
+            assertFalse(fixture.route(true).sent());
+            verify(target, never()).transfer(any(), any(), anyBoolean());
+        }
+    }
+
+    @Test
+    void settingsCannotClaimAButtonEvenWhenSharingTheActiveTerminalMenu() {
+        var fixture = new Fixture();
+        var settings = mock(TerminalSettingsScreen.class, withSettings().extraInterfaces(TerminalModuleScreen.class));
+        doReturn(fixture.menu).when(settings).getMenu();
+        try (var helper = mockStatic(TerminalUpgradeHelper.class);
+                var key = mockStatic(TerminalModuleTransferKey.class)) {
+            key.when(TerminalModuleTransferKey::isDown).thenReturn(true);
+            assertNull(TerminalModuleRecipeTransfers.getTargetScreen(settings));
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(settings, fixture.recipe));
+            helper.verifyNoInteractions();
+        }
+    }
+
+    @Test
     void soleCompatibleTargetIsAutomaticAndDryRunNeverTransfers() {
         var fixture = new Fixture();
         var card = card();
@@ -89,9 +130,11 @@ class TerminalModuleRecipeTransfersTest {
             assertFalse(fixture.route(true).canTransfer());
             helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of(card));
             when(((ITerminalModuleCard) card).isAvailable()).thenReturn(false);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             when(((ITerminalModuleCard) card).isAvailable()).thenReturn(true);
             when(target.supports(fixture.menu, fixture.recipe)).thenReturn(false);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             when(target.supports(fixture.menu, fixture.recipe)).thenReturn(true);
             assertFalse(TerminalModuleRecipeTransfers.route(fixture.screen, null, true, true).canTransfer());
@@ -143,6 +186,7 @@ class TerminalModuleRecipeTransfersTest {
         fixture.update(first, second);
         try (var helper = mockStatic(TerminalUpgradeHelper.class)) {
             helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of(first, second));
+            assertTrue(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             var ambiguous = fixture.route(true);
             assertNull(ambiguous.target());
             assertEquals(Component.translatable("myotus.recipe_transfer.select_module"), ambiguous.error());
@@ -210,15 +254,19 @@ class TerminalModuleRecipeTransfersTest {
         try (var helper = mockStatic(TerminalUpgradeHelper.class)) {
             helper.when(() -> TerminalUpgradeHelper.getInstalledUpgradeItems(fixture.menu)).thenReturn(Set.of(card));
             client.player = null;
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             client.player = player;
             player.containerMenu = mock(MEStorageMenu.class);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             player.containerMenu = fixture.menu;
             when(player.isAlive()).thenReturn(false);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             when(player.isAlive()).thenReturn(true);
             when(player.isSpectator()).thenReturn(true);
+            assertFalse(TerminalModuleRecipeTransfers.hasTarget(fixture.screen, fixture.recipe));
             assertFalse(fixture.route(true).canTransfer());
             verifyNoInteractions(target);
         }

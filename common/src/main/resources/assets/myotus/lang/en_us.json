@@ -29,6 +29,7 @@
   "myotus.recipe_transfer.no_target": "No installed module supports this recipe",
   "myotus.recipe_transfer.select_module": "Click the target module in the terminal first",
   "myotus.recipe_transfer.target": "Transfer to %s",
+  "myotus.recipe_transfer.hold_for_module": "Hold %s to transfer to a terminal module",
   "gui.myotus.terminal_module.reset_positions": "Reset Positions",
   "gui.myotus.terminal_module.animate_movement": "Animate panel movement",
   "gui.myotus.terminal_module.snap_movement": "Snap panel edges",

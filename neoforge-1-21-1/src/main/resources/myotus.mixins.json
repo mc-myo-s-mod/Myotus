@@ -24,6 +24,7 @@
     "jei.RecipesGuiMixin",
     "jei.RecipeTransferUtilMixin",
     "jei.RecipeTransferServiceMixin",
+    "emi.RecipeDisplayMixin",
     "emi.RecipeFillButtonWidgetMixin",
     "ae2.AEBaseScreenMixin",
     "ae2.AEBaseScreenWidthMixin",

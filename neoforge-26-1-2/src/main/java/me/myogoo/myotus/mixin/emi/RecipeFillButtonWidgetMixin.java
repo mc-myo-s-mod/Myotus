@@ -9,6 +9,7 @@ import dev.emi.emi.widget.RecipeButtonWidget;
 import me.myogoo.myotus.client.TerminalModuleRecipeTransfers;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,19 +25,24 @@ public abstract class RecipeFillButtonWidgetMixin extends RecipeButtonWidget {
         super(x, y, u, v, recipe);
     }
 
-    @Unique private TerminalModuleRecipeTransfers.Result myotus$preview;
+    @Unique private @Nullable TerminalModuleRecipeTransfers.Result myotus$preview;
     @Unique private AEBaseScreen<?> myotus$previewScreen;
     @Unique private int myotus$previewTick;
 
     @Unique
-    private TerminalModuleRecipeTransfers.Result myotus$preview(AEBaseScreen<?> terminal) {
-        // A provider can scan the whole ME network. Share one dry run per button and client tick.
+    private @Nullable TerminalModuleRecipeTransfers.Result myotus$previewForCurrentTarget() {
+        var terminal = TerminalModuleRecipeTransfers.getTargetScreen(EmiApi.getHandledScreen());
         var player = Minecraft.getInstance().player;
-        if (player == null || player.containerMenu != terminal.getMenu()) {
-            return TerminalModuleRecipeTransfers.route(terminal, null, false, false);
+        if (terminal == null || player == null || player.containerMenu != terminal.getMenu()) {
+            myotus$previewScreen = null;
+            myotus$preview = null;
+            return null;
         }
-        if (myotus$preview == null || myotus$previewScreen != terminal || myotus$previewTick != player.tickCount) {
-            myotus$preview = TerminalModuleRecipeTransfers.route(terminal, recipe.getBackingRecipe(), false, false);
+        // Share the lookup and any inventory preview between drawing and the tooltip, even with no target.
+        if (myotus$previewScreen != terminal || myotus$previewTick != player.tickCount) {
+            var backingRecipe = recipe.getBackingRecipe();
+            myotus$preview = TerminalModuleRecipeTransfers.hasTarget(terminal, backingRecipe)
+                    ? TerminalModuleRecipeTransfers.route(terminal, backingRecipe, false, false) : null;
             myotus$previewScreen = terminal;
             myotus$previewTick = player.tickCount;
         }
@@ -45,17 +51,17 @@ public abstract class RecipeFillButtonWidgetMixin extends RecipeButtonWidget {
 
     @Inject(method = "getTextureOffset(II)I", at = @At("HEAD"), cancellable = true)
     private void myotus$appearance(int x, int y, CallbackInfoReturnable<Integer> cir) {
-        var terminal = TerminalModuleRecipeTransfers.getTargetScreen(EmiApi.getHandledScreen());
-        if (terminal != null) {
-            cir.setReturnValue(myotus$preview(terminal).canTransfer() ? super.getTextureOffset(x, y) : 24);
+        var preview = myotus$previewForCurrentTarget();
+        if (preview != null) {
+            cir.setReturnValue(preview.canTransfer() ? super.getTextureOffset(x, y) : 24);
         }
     }
 
     @Inject(method = "getTooltip(II)Ljava/util/List;", at = @At("HEAD"), cancellable = true)
     private void myotus$tooltip(int x, int y, CallbackInfoReturnable<List<ClientTooltipComponent>> cir) {
-        var terminal = TerminalModuleRecipeTransfers.getTargetScreen(EmiApi.getHandledScreen());
-        if (terminal != null) {
-            var text = myotus$preview(terminal).tooltip().getVisualOrderText();
+        var preview = myotus$previewForCurrentTarget();
+        if (preview != null) {
+            var text = preview.tooltip().getVisualOrderText();
             cir.setReturnValue(List.of(ClientTooltipComponent.create(text)));
         }
     }
@@ -64,10 +70,16 @@ public abstract class RecipeFillButtonWidgetMixin extends RecipeButtonWidget {
     private void myotus$transfer(int x, int y, int button, CallbackInfoReturnable<Boolean> cir) {
         var terminal = TerminalModuleRecipeTransfers.getTargetScreen(EmiApi.getHandledScreen());
         if (terminal == null) return;
+        var backingRecipe = recipe.getBackingRecipe();
+        if (!TerminalModuleRecipeTransfers.hasTarget(terminal, backingRecipe)) {
+            // A card removed since the last preview must not send the click to the host grid.
+            if (myotus$previewScreen == terminal && myotus$preview != null) cir.setReturnValue(true);
+            return;
+        }
         // Consume even a failed Alt click, and revalidate instead of authorizing from the preview.
         cir.setReturnValue(true);
         var client = Minecraft.getInstance();
-        var result = TerminalModuleRecipeTransfers.route(terminal, recipe.getBackingRecipe(), client.hasShiftDown(), true);
+        var result = TerminalModuleRecipeTransfers.route(terminal, backingRecipe, client.hasShiftDown(), true);
         if (result.sent()) {
             playButtonSound();
             client.setScreen(terminal);
