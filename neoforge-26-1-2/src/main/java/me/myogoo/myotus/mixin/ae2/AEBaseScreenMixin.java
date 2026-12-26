@@ -10,6 +10,7 @@ import appeng.client.gui.style.WidgetStyle;
 import appeng.menu.AEBaseMenu;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
+import appeng.menu.slot.ResizableSlot;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -57,9 +58,6 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
     protected abstract <B extends Button> B addToLeftToolbar(B button);
     @Shadow
     public abstract void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY);
-    @Shadow
-    protected abstract void renderSlotHighlight(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
-            float partialTick);
     @Unique
     private final TerminalModuleWidgets myotus$terminalModules = new TerminalModuleWidgets();
 
@@ -206,8 +204,8 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
                     graphics.nextStratum();
                     graphics.pose().translate(leftPos, topPos);
                     panel.render(graphics, mouse, layerHeight, slot -> extractSlot(graphics, slot, mouseX, mouseY), slot -> {
-                        if (slot == hoveredSlot) {
-                            renderSlotHighlight(graphics, slot, mouseX, mouseY, 0);
+                        if (slot == hoveredSlot && slot.isHighlightable()) {
+                            myotus$drawModuleHighlight(graphics, slot);
                         }
                     });
                 } finally {
@@ -217,6 +215,15 @@ public abstract class AEBaseScreenMixin extends AbstractContainerScreen<AEBaseMe
         } finally {
             myotus$renderingModuleSlots = false;
         }
+    }
+
+    // Module slots render above the native hover pass. AE2 26.1.16 removed its standalone highlight helper.
+    @Unique
+    private static void myotus$drawModuleHighlight(GuiGraphicsExtractor graphics, Slot slot) {
+        int width = slot instanceof ResizableSlot resizable ? resizable.getWidth() : 16;
+        int height = slot instanceof ResizableSlot resizable ? resizable.getHeight() : 16;
+        graphics.fill(slot.x, slot.y, slot.x + width, slot.y + height, 0x669CD3FF);
+        graphics.outline(slot.x - 1, slot.y - 1, width + 2, height + 2, 0xFFDAFFFF);
     }
 
     @Override
