@@ -21,6 +21,7 @@
     "inventorysorter.InventorySorterClientMixin",
     "ipn.GeneralInventoryActionsMixin",
     "ipn.ContainerScreenEventHandlerMixin",
+    "jei.IngredientGridButtonNavigationLayoutMixin",
     "jei.RecipesGuiMixin",
     "jei.RecipeTransferUtilMixin",
     "jei.RecipeTransferServiceMixin",
