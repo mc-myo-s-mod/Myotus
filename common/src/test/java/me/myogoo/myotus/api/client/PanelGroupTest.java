@@ -279,6 +279,45 @@ class PanelGroupTest {
     }
 
     @Test
+    void snapCommitsImmediatelyAndRegrabbingCancelsTheVisualReturn() {
+        Probe panel = attach("panel", fixed());
+        panel.setPositionKey("test", "machine:menu");
+        layout();
+        assertTrue(group.mouseDown(60, 62, 0));
+        assertTrue(group.mouseDrag(6, 5, 0, false));
+        clock.set(10_000_000L);
+        float followY = panel.movement.motion.offsetY(clock.get());
+        assertTrue(followY > 0);
+        assertTrue(group.mouseUp(6, 5, 0));
+        layout();
+        assertEquals(new Pos(-100, -60), saved.get(KEY));
+        assertEquals(panel.bounds(), panel.movement.exclusion());
+        assertFalse(panel.isMoving());
+        assertTrue(panel.movement.animateFrame());
+        assertEquals(followY, panel.movement.motion.offsetY(clock.get()));
+        assertEquals(1f, panel.movement.motion.remainingLift(clock.get()));
+
+        assertTrue(group.mouseDown(2, 2, 0));
+        assertFalse(panel.movement.motion.isSettling());
+        assertTrue(group.mouseDrag(6, 5, 0, true));
+        assertTrue(group.mouseUp(6, 5, 0));
+        assertFalse(panel.movement.animateFrame());
+        assertEquals(new Pos(-96, -57), saved.get(KEY));
+    }
+
+    @Test
+    void disabledAnimationStillSnapsButDoesNotSettle() {
+        var panel = new Probe(fixed(), new PanelMovement(40, 36, () -> false, clock::get, () -> true), positions);
+        group.attach("panel", panel);
+        layout();
+        assertTrue(group.mouseDown(60, 62, 0));
+        assertTrue(group.mouseDrag(6, 5, 0, false));
+        assertTrue(group.mouseUp(6, 5, 0));
+        assertEquals(new PanelRect(0, 0, 40, 36), panel.bounds());
+        assertFalse(panel.movement.motion.isSettling());
+    }
+
+    @Test
     void snapsToTheViewportAndPeersButShiftAllowsPixelPlacement() {
         Probe panel = attach("first", fixed());
         attach("second", at(35, 170));

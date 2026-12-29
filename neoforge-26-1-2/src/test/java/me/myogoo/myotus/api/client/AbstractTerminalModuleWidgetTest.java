@@ -53,6 +53,39 @@ class AbstractTerminalModuleWidgetTest {
     }
 
     @Test
+    void snappedPanelKeepsItsLiftUntilReleaseThenSettlesWithoutMovingSlots() {
+        var clock = new AtomicLong();
+        var pose = new Matrix3x2fStack(8);
+        var graphics = mock(GuiGraphicsExtractor.class);
+        when(graphics.pose()).thenReturn(pose);
+        var widget = new AbstractTerminalModuleWidget(40, 30, () -> true, clock::get, () -> true) {
+            float renderedY;
+
+            @Override
+            protected void drawPanelBackground(GuiGraphicsExtractor graphics) {
+                renderedY = getY() + pose.m21();
+            }
+        };
+        widget.layout(Point.ZERO, new Rect2i(0, 0, 300, 200), bounds -> true);
+        widget.setSnapTargets(List.of(new Rect2i(80, 100, 100, 50)));
+        assertTrue(widget.onMouseDown(new Point(2, 2), 0));
+        assertTrue(widget.onMouseDrag(new Point(102, 76), 0));
+        clock.set(100_000_000L);
+        widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+        assertEquals(69f, widget.renderedY);
+        assertTrue(widget.onMouseUp(new Point(102, 76), 0));
+        for (float expected : new float[]{69f, 69.5f, 70f}) {
+            widget.updateBeforeRender();
+            widget.render(graphics, Point.ZERO, 1, slot -> {}, slot -> {});
+            assertEquals(expected, widget.renderedY);
+            assertEquals(70, widget.getBounds().getY());
+            assertFalse(widget.isMoving());
+            assertEquals(0f, pose.m21());
+            clock.addAndGet(60_000_000L);
+        }
+    }
+
+    @Test
     void dragOnlyOffsetsRenderingAndRestoresThePose() {
         var clock = new AtomicLong();
         var pose = new Matrix3x2fStack(8);

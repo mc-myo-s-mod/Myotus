@@ -146,8 +146,10 @@ PanelPlacement rightOnly = context -> {
   재사용할 수 있다. 콘텐츠는 직접 영역 안에 그린다. 뒤에 있는 패널은 호버 좌표 대신 화면 밖 좌표를 받는다.
 - 왼쪽 버튼으로 상단 5px를 드래그한다. `dragHandleHeight()` 또는 `canStartDrag(x,y)`를
   재정의해 검색창·접기 버튼을 핸들에서 제외한다. 클릭한 패널이 맨 앞으로 올라온다.
-  손잡이를 잡고 있는 동안 패널만 GUI 좌표 기준 1px 위에 그린다. `bounds()`와 드롭 위치는
-  그대로이므로 애드온에서 별도로 좌표를 보정할 필요가 없다.
+  손잡이를 잡고 있는 동안에는 스냅이 잡혀도 패널을 GUI 좌표 기준 1px 위에 그린다.
+  스냅 상태에서 놓으면 즉시 위치를 확정하고, 이동 애니메이션이 켜져 있으면 패널이
+  120ms 동안 원래 높이로 내려오면서 그림자가 사라진다. 이 효과는 `bounds()`와 슬롯,
+  저장 좌표에 영향을 주지 않으므로 애드온에서 별도로 보정할 필요가 없다.
   `myotus-client.toml`의 `snapPanelMovement`, `animatePanelMovement` 설정을 ATM과 공유하고
   Shift를 누르면 이동 중 스냅이 해제된다.
 - 자체 헤더를 그리는 모드는 `FloatingPanel` 또는 `AbstractTerminalModuleWidget` 생성자에서

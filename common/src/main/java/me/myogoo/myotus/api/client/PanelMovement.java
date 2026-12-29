@@ -109,6 +109,14 @@ final class PanelMovement {
 
     boolean isDragging() { return dragOffset != null; }
 
+    // Settling the lift must not block clicks or extend the recipe viewer exclusion freeze.
+    boolean animateFrame() {
+        if (!isDragging() && !isMoving() && !motion.isSettling()) return false;
+        if (animateMovement.getAsBoolean()) return true;
+        motion.reset();
+        return false;
+    }
+
     private static int clamp(int value, int low, int high) {
         return Math.max(low, Math.min(high, value));
     }
@@ -167,6 +175,7 @@ final class PanelMovement {
             return;
         }
         if (boundsChanged) {
+            motion.reset();
             animationTarget = null;
             dragExclusionBounds = null;
         }
@@ -340,6 +349,10 @@ final class PanelMovement {
         Pos current = new Pos(x, y);
         Pos finalTarget = dropPreviewPosition != null ? dropPreviewPosition
                 : (canPlace(current) ? current : lastValidDragPosition);
+        if ((snappedEdgeX != 0 || snappedEdgeY != 0) && dropPreviewPosition == null
+                && current.equals(finalTarget) && animateMovement.getAsBoolean()) {
+            motion.releaseSnap(nanoTime.getAsLong());
+        }
         dragOffset = null;
         dropPreviewPosition = null;
         snappedEdgeX = snappedEdgeY = 0;

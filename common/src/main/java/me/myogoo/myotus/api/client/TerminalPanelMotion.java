@@ -3,11 +3,14 @@ package me.myogoo.myotus.api.client;
 /** Visual corrections only. The cursor, slot coordinates and saved drop target stay authoritative. */
 final class TerminalPanelMotion {
     private static final long FOLLOW_NANOS = 40_000_000L;
+    private static final long SNAP_SETTLE_NANOS = 120_000_000L;
     private static final long PREVIEW_NANOS = 80_000_000L;
     private static final int MAX_LAG = 5;
 
     private double offsetX, offsetY;
     private long movedAt;
+    private boolean settling;
+    private long releasedAt;
     private boolean hasPreview, fading;
     private int previewX, previewY;
     private int previousX, previousY;
@@ -15,7 +18,25 @@ final class TerminalPanelMotion {
 
     void reset() {
         offsetX = offsetY = 0;
+        settling = false;
         hasPreview = fading = false;
+    }
+
+    void releaseSnap(long now) {
+        releasedAt = now;
+        settling = true;
+    }
+
+    boolean isSettling() { return settling; }
+
+    float remainingLift(long now) {
+        if (!settling) return 0;
+        double progress = (now - releasedAt) / (double) SNAP_SETTLE_NANOS;
+        if (progress >= 1) {
+            settling = false;
+            return 0;
+        }
+        return (float) (1 - ease(progress));
     }
 
     // Rebase at input time, not on each render/update hook. Fast drags never build a long trailing path.

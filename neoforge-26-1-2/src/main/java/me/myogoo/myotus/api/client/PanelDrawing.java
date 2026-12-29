@@ -56,7 +56,7 @@ final class PanelDrawing {
     static void draw(GuiGraphicsExtractor graphics, PanelMovement state, boolean hoverHandle, Runnable contents) {
         boolean dragging = graphics != null && state.isDragging();
         boolean showHighlights = graphics != null && state.shouldHighlightHandle(hoverHandle) && highlightsEnabled();
-        boolean animate = graphics != null && (dragging || state.isMoving()) && state.animateMovement.getAsBoolean();
+        boolean animate = graphics != null && state.animateFrame();
         long now = animate ? state.nanoTime.getAsLong() : 0;
         var motion = state.motion;
         var bounds = state.bounds();
@@ -68,17 +68,19 @@ final class PanelDrawing {
         }
         float dx = animate ? motion.offsetX(now) : 0;
         float dy = animate ? motion.offsetY(now) : 0;
-        boolean translated = dragging || dx != 0 || dy != 0;
+        float lift = dragging ? 1f : (animate ? motion.remainingLift(now) : 0f);
+        boolean translated = lift > 0 || dx != 0 || dy != 0;
         if (translated) {
             graphics.pose().pushMatrix();
             graphics.pose().translate(dx, dy);
         }
         try {
-            if (dragging) {
-                graphics.fill(bounds.x() - 1, bounds.y(), bounds.right() + 3, bounds.bottom() + 4, 0x20000000);
-                graphics.fill(bounds.x(), bounds.y() + 1, bounds.right() + 2, bounds.bottom() + 3, 0x38000000);
-                // Lift only the held panel, leaving its shadow and drop target in place.
-                graphics.pose().translate(0, -1);
+            if (lift > 0) {
+                graphics.fill(bounds.x() - 1, bounds.y(), bounds.right() + 3, bounds.bottom() + 4,
+                        Math.round(0x20 * lift) << 24);
+                graphics.fill(bounds.x(), bounds.y() + 1, bounds.right() + 2, bounds.bottom() + 3,
+                        Math.round(0x38 * lift) << 24);
+                graphics.pose().translate(0, -lift);
             }
             contents.run();
             if (graphics != null) highlight(graphics, state, showHighlights);
